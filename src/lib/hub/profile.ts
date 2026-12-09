@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import {
   createAuthedSupabaseClient,
   createServerSupabaseClient,
@@ -222,6 +223,8 @@ export async function getHubAuthSession(): Promise<HubAuthSession> {
       roleReadError: role ? null : notes.join(" · "),
     };
   } catch (err) {
+    // connection()/cookies postpone·redirect 등을 삼키면 검은 digest 화면이 납니다.
+    unstable_rethrow(err);
     const message = err instanceof Error ? err.message : "알 수 없는 오류";
     return {
       ...emptySession(true),
