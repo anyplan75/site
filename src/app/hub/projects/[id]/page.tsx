@@ -1,0 +1,110 @@
+import { notFound, redirect } from "next/navigation";
+import { HubProjectDetail } from "@/components/hub/HubProjectDetail";
+import { HUB_MOCK_MEMBERS, HUB_MOCK_PROJECTS } from "@/lib/hub/data";
+import { getHubAuthSession } from "@/lib/hub/profile";
+import { getHubProject, listAssignableMembers } from "@/lib/hub/projects";
+import type { HubProjectStatus } from "@/lib/hub/project-meta";
+import { canEditProject } from "@/lib/hub/roles";
+
+type PageProps = {
+  params: Promise<{ id: string }>;
+};
+
+export default async function HubProjectDetailPage({ params }: PageProps) {
+  const { id } = await params;
+  const session = await getHubAuthSession();
+
+  if (session.authConfigured && session.signedIn) {
+    const { project, members, error } = await getHubProject(id);
+    if (!project) {
+      if (error?.includes("없거나")) notFound();
+      return (
+        <HubProjectDetail
+          mode="authenticated"
+          project={{
+            id,
+            name: "프로젝트를 불러오지 못함",
+            summary: "",
+            status: "active",
+            updatedAt: new Date().toISOString(),
+          }}
+          members={[]}
+          assignable={[]}
+          loadError={error ?? "프로젝트를 찾을 수 없습니다."}
+        />
+      );
+    }
+
+    const canEdit =
+      session.role != null && canEditProject(session.role);
+    const assignableResult = canEdit
+      ? await listAssignableMembers()
+      : { members: [], error: undefined };
+
+    return (
+      <HubProjectDetail
+        mode="authenticated"
+        project={{
+          id: project.id,
+          name: project.name,
+          summary: project.summary,
+          status: project.status,
+          updatedAt: project.updatedAt,
+        }}
+        members={members.map((m) => ({
+          profileId: m.profileId,
+          email: m.email,
+          displayName: m.displayName,
+          role: m.role,
+        }))}
+        assignable={assignableResult.members.map((m) => ({
+          id: m.id,
+          email: m.email,
+          displayName: m.displayName,
+          role: m.role,
+        }))}
+        loadError={
+          error || assignableResult.error
+            ? [error, assignableResult.error].filter(Boolean).join(" ")
+            : null
+        }
+      />
+    );
+  }
+
+  // mock
+  const mock = HUB_MOCK_PROJECTS.find((p) => p.id === id);
+  if (!mock) {
+    redirect("/hub/projects");
+  }
+
+  const memberRows = mock.memberIds
+    .map((memberId) => HUB_MOCK_MEMBERS.find((m) => m.id === memberId))
+    .filter((m): m is (typeof HUB_MOCK_MEMBERS)[number] => Boolean(m))
+    .map((m) => ({
+      profileId: m.id,
+      email: m.email,
+      displayName: m.displayName,
+      role: m.role,
+    }));
+
+  return (
+    <HubProjectDetail
+      mode="mock"
+      project={{
+        id: mock.id,
+        name: mock.name,
+        summary: mock.summary,
+        status: mock.status as HubProjectStatus,
+        updatedAt: mock.updatedAt,
+      }}
+      members={memberRows}
+      assignable={HUB_MOCK_MEMBERS.map((m) => ({
+        id: m.id,
+        email: m.email,
+        displayName: m.displayName,
+        role: m.role,
+      }))}
+    />
+  );
+}
