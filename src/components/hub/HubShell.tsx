@@ -29,8 +29,15 @@ const NAV: { section: HubSection; href: string; label: string }[] = [
 
 function HubChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { role, setRole, mode, email, displayName, usedStaffFallback } =
-    useHubRole();
+  const {
+    role,
+    setRole,
+    mode,
+    email,
+    displayName,
+    usedStaffFallback,
+    roleReadError,
+  } = useHubRole();
   const allowed = new Set(HUB_ROLE_SECTIONS[role]);
   const navItems = NAV.filter((item) => allowed.has(item.section));
   const isAuth = mode === "authenticated";
@@ -146,17 +153,28 @@ function HubChrome({ children }: { children: ReactNode }) {
             : "Auth 시크릿 전에는 위 역할 선택(mock)으로 메뉴·권한 차이만 미리 봅니다. 로그인 성공 시 DB 역할로 바뀝니다."}
         </p>
         {usedStaffFallback ? (
-          <p
+          <div
             className="mb-8 rounded-md border border-line bg-bg-elevated px-4 py-3 text-sm text-fg-muted"
             role="status"
           >
-            프로필 역할을 읽지 못해 잠시 「사원」으로 표시합니다. Supabase에서
-            <span className="mx-1 font-mono text-xs">verify-admin-role.sql</span>
-            과
-            <span className="mx-1 font-mono text-xs">admin-rls.sql</span>
-            (my_hub_profile) 실행 여부를 확인해 주세요. 역할은 JWT·쿠키 mock이
-            아니라 profiles(또는 RPC)에서 읽습니다.
-          </p>
+            <p>
+              프로필 역할을 읽지 못해 잠시 「사원」으로 표시합니다. 역할은
+              JWT·쿠키 mock이 아니라 profiles(또는 my_hub_profile RPC)에서
+              읽습니다.
+            </p>
+            {roleReadError ? (
+              <p className="mt-2 break-words font-mono text-xs text-fg">
+                원인: {roleReadError}
+              </p>
+            ) : null}
+            <p className="mt-2 text-xs">
+              Vercel Production에{" "}
+              <span className="font-mono">SUPABASE_URL</span> +{" "}
+              <span className="font-mono">PUBLISHABLE_KEY</span>(또는
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)가 있는지 확인한 뒤
+              새로고침·필요 시 재로그인 해 주세요. ANON_KEY는 필수가 아닙니다.
+            </p>
+          </div>
         ) : null}
         {children}
       </div>
@@ -177,6 +195,7 @@ type HubShellProps = {
   signedIn?: boolean;
   authConfigured?: boolean;
   roleSource?: HubRoleSource;
+  roleReadError?: string | null;
 };
 
 export function HubShell({
@@ -187,6 +206,7 @@ export function HubShell({
   signedIn = false,
   authConfigured = false,
   roleSource = "none",
+  roleReadError = null,
 }: HubShellProps) {
   return (
     <HubRoleProvider
@@ -196,6 +216,7 @@ export function HubShell({
       signedIn={signedIn}
       authConfigured={authConfigured}
       roleSource={roleSource}
+      roleReadError={roleReadError}
     >
       <HubChrome>{children}</HubChrome>
     </HubRoleProvider>

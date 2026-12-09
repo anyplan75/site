@@ -27,6 +27,8 @@ type HubRoleContextValue = {
   displayName: string | null;
   /** profiles 조회 실패 등으로 사원 폴백 중인지 */
   usedStaffFallback: boolean;
+  /** 서버가 알려 준 역할 읽기 실패 원인 (비밀값 없음) */
+  roleReadError: string | null;
 };
 
 const HubRoleContext = createContext<HubRoleContextValue | null>(null);
@@ -72,6 +74,7 @@ type ProviderProps = {
   /** Supabase 시크릿이 있으면 true — 이때는 localStorage mock 을 쓰지 않음 */
   authConfigured?: boolean;
   roleSource?: HubRoleSource;
+  roleReadError?: string | null;
 };
 
 export function HubRoleProvider({
@@ -82,6 +85,7 @@ export function HubRoleProvider({
   signedIn = false,
   authConfigured = false,
   roleSource = "none",
+  roleReadError = null,
 }: ProviderProps) {
   const mockRole = useSyncExternalStore(
     subscribe,
@@ -122,6 +126,7 @@ export function HubRoleProvider({
         email,
         displayName,
         usedStaffFallback,
+        roleReadError,
       }}
     >
       {children}
