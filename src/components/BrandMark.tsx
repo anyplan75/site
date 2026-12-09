@@ -1,36 +1,53 @@
+import Image from "next/image";
+
 type BrandMarkProps = {
   size?: "sm" | "lg";
+  /** light: 밝은 배경용(네이비 워드마크) / dark: 어두운 배경용 */
+  surface?: "light" | "dark";
   className?: string;
+  priority?: boolean;
 };
 
+const SIZE = {
+  sm: {
+    className: "h-8 w-auto max-w-[9rem] object-contain",
+    width: 220,
+    height: 62,
+  },
+  lg: {
+    className: "h-12 w-auto max-w-[16rem] object-contain sm:h-16 sm:max-w-[20rem] md:h-[4.5rem] md:max-w-[24rem]",
+    width: 440,
+    height: 124,
+  },
+} as const;
+
 /**
- * 로고 자리 표시용 브랜드 마크.
- * 완성 로고가 오면 이 컴포넌트만 이미지/SVG로 바꾸면 됩니다.
+ * 공식 anyplan 워드마크.
+ * 밝은 면에는 light, 어두운 면에는 dark 에셋을 씁니다.
  */
-export function BrandMark({ size = "sm", className = "" }: BrandMarkProps) {
-  const isLarge = size === "lg";
+export function BrandMark({
+  size = "sm",
+  surface = "dark",
+  className = "",
+  priority = false,
+}: BrandMarkProps) {
+  const dim = SIZE[size];
+  const src =
+    surface === "light"
+      ? "/brand/anyplan-logo-light.png"
+      : "/brand/anyplan-logo-dark.png";
 
   return (
-    <span
-      className={`inline-flex items-center gap-3 ${className}`}
-      aria-label="Anyplan"
-    >
-      <span
-        className={`relative shrink-0 overflow-hidden rounded-[0.35rem] bg-[linear-gradient(145deg,#f0b429_0%,#c47a12_55%,#6eb4c4_100%)] ${
-          isLarge ? "h-12 w-12" : "h-8 w-8"
-        }`}
-        aria-hidden="true"
-      >
-        <span className="absolute inset-[18%] rounded-[0.2rem] border border-black/25 bg-black/20" />
-        <span className="absolute left-[22%] top-[28%] h-[18%] w-[56%] rounded-full bg-white/70" />
-      </span>
-      <span
-        className={`font-[family-name:var(--font-syne)] font-bold tracking-tight text-fg ${
-          isLarge ? "text-4xl sm:text-6xl md:text-7xl" : "text-lg"
-        }`}
-      >
-        Anyplan
-      </span>
+    <span className={`inline-flex shrink-0 ${className}`.trim()}>
+      <Image
+        src={src}
+        alt="anyplan"
+        width={dim.width}
+        height={dim.height}
+        className={dim.className}
+        style={{ width: "auto" }}
+        priority={priority}
+      />
     </span>
   );
 }
