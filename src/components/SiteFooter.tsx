@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BrandMark } from "./BrandMark";
 
 export function SiteFooter() {
@@ -19,6 +20,14 @@ export function SiteFooter() {
           </p>
           <p className="mt-2">회사명 (주)에니플랜</p>
           <p className="mt-2">© 2026 Anyplan. All rights reserved.</p>
+          <p className="mt-3">
+            <Link
+              href="/hub"
+              className="text-xs text-fg-muted/80 underline-offset-2 transition-colors hover:text-fg hover:underline"
+            >
+              멤버 허브
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

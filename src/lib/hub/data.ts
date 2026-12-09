@@ -1,0 +1,149 @@
+/** Phase 2용 더미 공지·문서·일정. Auth/DB 연동 시 교체합니다. */
+
+export type HubNotice = {
+  id: string;
+  title: string;
+  body: string;
+  date: string;
+  audience: "all" | "internal" | "partner";
+  pinned?: boolean;
+};
+
+export type HubDoc = {
+  id: string;
+  title: string;
+  summary: string;
+  category: string;
+  updated: string;
+  /** partner에게도 보이는 문서 */
+  forPartner?: boolean;
+};
+
+export type HubScheduleItem = {
+  id: string;
+  title: string;
+  when: string;
+  place: string;
+  status: "예정" | "진행" | "완료";
+  note: string;
+  /** partner에게도 보이는 일정 */
+  forPartner?: boolean;
+};
+
+export const HUB_NOTICES: HubNotice[] = [
+  {
+    id: "n1",
+    title: "12월 현장 일정 공유 방식 안내",
+    body: "현장 일정은 허브 일정 메뉴에 먼저 올리고, 변경이 생기면 같은 글에 이어서 적어 주세요. 메일은 보조 수단입니다.",
+    date: "2026-12-08",
+    audience: "all",
+    pinned: true,
+  },
+  {
+    id: "n2",
+    title: "에니플랜 로고·명함 파일 위치",
+    body: "공식 로고와 명함 시안은 문서 메뉴의 「브랜드 가이드」에서 내려받을 수 있습니다. 임의 변형은 피해주세요.",
+    date: "2026-12-05",
+    audience: "internal",
+  },
+  {
+    id: "n3",
+    title: "협력 업체 출입증·주차 안내",
+    body: "현장 입장은 담당 사원이 미리 등록한 명단 기준으로 진행합니다. 당일 추가가 필요하면 하루 전에 연락해 주세요.",
+    date: "2026-12-03",
+    audience: "partner",
+  },
+  {
+    id: "n4",
+    title: "연말 장비 점검 주간",
+    body: "12월 15일~19일은 LED·음향 장비 정기 점검입니다. 렌탈 요청은 점검 일정과 겹치지 않게 확인해 주세요.",
+    date: "2026-11-28",
+    audience: "internal",
+  },
+];
+
+export const HUB_DOCS: HubDoc[] = [
+  {
+    id: "d1",
+    title: "브랜드 가이드 (로고·색)",
+    summary: "워드마크 사용 규칙과 네이비·틸 색 코드입니다.",
+    category: "브랜드",
+    updated: "2026-12-09",
+    forPartner: true,
+  },
+  {
+    id: "d2",
+    title: "현장 체크리스트 — LED·음향",
+    summary: "셋업 전후 확인 항목과 안전 주의사항입니다.",
+    category: "현장",
+    updated: "2026-12-07",
+    forPartner: true,
+  },
+  {
+    id: "d3",
+    title: "견적·계약 템플릿",
+    summary: "사내용 견적서·계약 초안 양식입니다.",
+    category: "영업",
+    updated: "2026-12-02",
+  },
+  {
+    id: "d4",
+    title: "협력 업체 연락처 목록",
+    summary: "자주 쓰는 협력사 담당자 연락처입니다. 외부 공유 금지.",
+    category: "연락처",
+    updated: "2026-11-30",
+  },
+  {
+    id: "d5",
+    title: "행사 진행 타임라인 양식",
+    summary: "큐시트·타임라인 작성용 빈 양식입니다.",
+    category: "기획",
+    updated: "2026-11-22",
+    forPartner: true,
+  },
+];
+
+export const HUB_SCHEDULE: HubScheduleItem[] = [
+  {
+    id: "s1",
+    title: "금토금토 새연쇼 — 리허설",
+    when: "2026-12-12 14:00",
+    place: "서귀포 야외 무대",
+    status: "예정",
+    note: "음향·LED 본 셋업. 협력 스태프 포함.",
+    forPartner: true,
+  },
+  {
+    id: "s2",
+    title: "주간 진행 공유 (내부)",
+    when: "2026-12-11 10:00",
+    place: "화상",
+    status: "예정",
+    note: "임원·사원 대상. 이번 주 현장과 견적 현황.",
+  },
+  {
+    id: "s3",
+    title: "장비 점검 — 윙 콘솔·파워",
+    when: "2026-12-15 ~ 12-19",
+    place: "창고·작업실",
+    status: "예정",
+    note: "렌탈 출고와 일정 조율 필요.",
+  },
+  {
+    id: "s4",
+    title: "브랜드 영상 1차 편집 리뷰",
+    when: "2026-12-09 16:00",
+    place: "편집실",
+    status: "진행",
+    note: "컷 순서·자막 톤 확인.",
+  },
+  {
+    id: "s5",
+    title: "협력사 킥오프 — 조명 팀",
+    when: "2026-12-04 11:00",
+    place: "화상",
+    status: "완료",
+    note: "큐시트 초안 공유 완료.",
+    forPartner: true,
+  },
+];
