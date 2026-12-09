@@ -1,7 +1,7 @@
 -- 에니플랜 멤버 허브 — 역할·프로필 스키마 (Supabase SQL Editor에서 실행)
 -- 프로젝트명 접두: [에니플랜]_ 개념으로 profiles / hub_role 사용
 
--- 역할: 관리자 / 임원 / 사원 / 업무협조
+-- 역할: 관리자 / 임원 / 사원 / 파트너
 create type public.hub_role as enum (
   'admin',
   'executive',
@@ -19,7 +19,7 @@ create table if not exists public.profiles (
 );
 
 comment on table public.profiles is '[에니플랜]_멤버프로필 — Auth 사용자와 1:1, 허브 역할 저장';
-comment on column public.profiles.role is 'admin=관리자, executive=임원, staff=사원, partner=업무협조';
+comment on column public.profiles.role is 'admin=관리자, executive=임원, staff=사원, partner=파트너';
 
 alter table public.profiles enable row level security;
 

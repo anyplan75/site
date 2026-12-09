@@ -92,7 +92,7 @@ export function HubHome() {
         <section>
           <h2 className="font-display text-lg font-semibold text-fg">공지</h2>
           <p className="mt-2 text-sm text-fg-muted">
-            업무협조 역할에서는 사내 전체 공지 메뉴가 숨겨집니다. 필요한 안내는
+            파트너 역할에서는 사내 전체 공지 메뉴가 숨겨집니다. 필요한 안내는
             문서·일정에서 확인하세요.
           </p>
         </section>
