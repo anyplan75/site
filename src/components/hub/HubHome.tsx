@@ -2,22 +2,13 @@
 
 import Link from "next/link";
 import { useHubRole } from "@/components/hub/HubRoleContext";
-import { HUB_DOCS, HUB_NOTICES, HUB_SCHEDULE } from "@/lib/hub/data";
+import { HUB_DOCS, HUB_SCHEDULE } from "@/lib/hub/data";
+import type { HubNoticeRecord } from "@/lib/hub/notice-shared";
 import {
   canManageContent,
   canSeeNotices,
   HUB_ROLE_LABEL,
 } from "@/lib/hub/roles";
-
-function filterNotices(role: ReturnType<typeof useHubRole>["role"]) {
-  if (!canSeeNotices(role)) return [];
-  if (role === "partner") {
-    return HUB_NOTICES.filter(
-      (n) => n.audience === "all" || n.audience === "partner",
-    );
-  }
-  return HUB_NOTICES;
-}
 
 function filterDocs(role: ReturnType<typeof useHubRole>["role"]) {
   if (role === "partner") return HUB_DOCS.filter((d) => d.forPartner);
@@ -29,9 +20,40 @@ function filterSchedule(role: ReturnType<typeof useHubRole>["role"]) {
   return HUB_SCHEDULE;
 }
 
-export function HubHome() {
+function filterNoticesForRole(
+  notices: HubNoticeRecord[],
+  role: ReturnType<typeof useHubRole>["role"],
+) {
+  if (!canSeeNotices(role)) return [];
+  if (role === "partner") {
+    return notices.filter(
+      (n) => n.audience === "all" || n.audience === "partner",
+    );
+  }
+  return notices;
+}
+
+type HubHomeProps = {
+  noticesMode: "mock" | "authenticated";
+  notices: HubNoticeRecord[];
+  noticesError?: string | null;
+};
+
+export function HubHome({
+  noticesMode,
+  notices,
+  noticesError = null,
+}: HubHomeProps) {
   const { role } = useHubRole();
-  const notices = filterNotices(role).slice(0, 3);
+
+  const visibleNotices =
+    noticesMode === "mock"
+      ? filterNoticesForRole(notices, role)
+      : canSeeNotices(role)
+        ? notices
+        : [];
+
+  const recent = visibleNotices.slice(0, 3);
   const docs = filterDocs(role).slice(0, 3);
   const upcoming = filterSchedule(role)
     .filter((s) => s.status !== "완료")
@@ -46,7 +68,6 @@ export function HubHome() {
         </h1>
         <p className="max-w-xl text-base leading-relaxed text-fg-muted">
           오늘 확인할 공지와 일정, 자주 쓰는 문서를 한곳에 모아 두었습니다.
-          실제 로그인이 연결되면 본인 역할로 자동 열립니다.
         </p>
         <p className="text-sm text-fg-muted">
           <Link
@@ -66,7 +87,17 @@ export function HubHome() {
               >
                 멤버·역할 관리
               </Link>
-              에서 역할을 바꿀 수 있습니다.
+              {noticesMode === "authenticated" ? (
+                <>
+                  ·{" "}
+                  <Link
+                    href="/hub/notices/new"
+                    className="text-accent transition-opacity hover:opacity-80"
+                  >
+                    공지 작성
+                  </Link>
+                </>
+              ) : null}
             </>
           ) : null}
         </p>
@@ -88,14 +119,27 @@ export function HubHome() {
               전체 보기
             </Link>
           </div>
-          <ul className="divide-y divide-line border-y border-line">
-            {notices.map((n) => (
-              <li key={n.id} className="py-4">
-                <p className="text-xs text-fg-muted">{n.date}</p>
-                <p className="mt-1 text-fg">{n.title}</p>
-              </li>
-            ))}
-          </ul>
+          {noticesError ? (
+            <p className="text-sm text-red-400" role="alert">
+              {noticesError}
+            </p>
+          ) : recent.length === 0 ? (
+            <p className="text-sm text-fg-muted">등록된 공지가 없습니다.</p>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {recent.map((n) => (
+                <li key={n.id} className="py-4">
+                  <Link
+                    href={`/hub/notices/${n.id}`}
+                    className="block transition-opacity hover:opacity-90"
+                  >
+                    <p className="text-xs text-fg-muted">{n.date}</p>
+                    <p className="mt-1 text-fg">{n.title}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : (
         <section>
@@ -124,7 +168,10 @@ export function HubHome() {
         </div>
         <ul className="divide-y divide-line border-y border-line">
           {upcoming.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-4">
+            <li
+              key={s.id}
+              className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-4"
+            >
               <span className="text-xs text-accent">{s.status}</span>
               <span className="text-fg">{s.title}</span>
               <span className="text-sm text-fg-muted">{s.when}</span>

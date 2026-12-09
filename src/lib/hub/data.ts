@@ -1,4 +1,7 @@
-/** Phase 2용 더미 공지·문서·일정·멤버. Auth/DB 연동 시 교체합니다. */
+/**
+ * Phase 2용 더미 공지·문서·일정·멤버.
+ * 공지는 Auth 연결 시 DB(`notices`)로 읽·쓰고, Auth 미설정(mock)일 때만 HUB_NOTICES를 씁니다.
+ */
 
 import type { HubRole } from "@/lib/hub/roles";
 
