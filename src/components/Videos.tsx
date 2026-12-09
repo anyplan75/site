@@ -5,7 +5,12 @@ type PromoVideo = {
   start?: number;
 };
 
+/** 공개 게시일 최신순 (YouTube datePublished 기준) */
 const videos: PromoVideo[] = [
+  {
+    id: "6EoSq9AfWPs",
+    title: "서귀포의 밤을 밝힌 2026 금토금토 새연쇼",
+  },
   {
     id: "MNA4zKBSppM",
     title: "2025 KOREA50K DDC 동두천 Official Film",
@@ -15,10 +20,6 @@ const videos: PromoVideo[] = [
     id: "bKEcDmg71HY",
     title: "2024 WTR SALOMON OFFICIAL VIDEO",
     start: 16,
-  },
-  {
-    id: "6EoSq9AfWPs",
-    title: "서귀포의 밤을 밝힌 2026 금토금토 새연쇼",
   },
 ];
 
