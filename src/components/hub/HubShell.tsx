@@ -15,6 +15,7 @@ import {
   canManageContent,
   roleBlurb,
   type HubRole,
+  type HubRoleSource,
   type HubSection,
 } from "@/lib/hub/roles";
 
@@ -28,7 +29,8 @@ const NAV: { section: HubSection; href: string; label: string }[] = [
 
 function HubChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { role, setRole, mode, email, displayName } = useHubRole();
+  const { role, setRole, mode, email, displayName, usedStaffFallback } =
+    useHubRole();
   const allowed = new Set(HUB_ROLE_SECTIONS[role]);
   const navItems = NAV.filter((item) => allowed.has(item.section));
   const isAuth = mode === "authenticated";
@@ -143,6 +145,19 @@ function HubChrome({ children }: { children: ReactNode }) {
             ? "로그인된 계정 역할로 메뉴·권한이 적용됩니다."
             : "Auth 시크릿 전에는 위 역할 선택(mock)으로 메뉴·권한 차이만 미리 봅니다. 로그인 성공 시 DB 역할로 바뀝니다."}
         </p>
+        {usedStaffFallback ? (
+          <p
+            className="mb-8 rounded-md border border-line bg-bg-elevated px-4 py-3 text-sm text-fg-muted"
+            role="status"
+          >
+            프로필 역할을 읽지 못해 잠시 「사원」으로 표시합니다. Supabase에서
+            <span className="mx-1 font-mono text-xs">verify-admin-role.sql</span>
+            과
+            <span className="mx-1 font-mono text-xs">admin-rls.sql</span>
+            (my_hub_profile) 실행 여부를 확인해 주세요. 역할은 JWT·쿠키 mock이
+            아니라 profiles(또는 RPC)에서 읽습니다.
+          </p>
+        ) : null}
         {children}
       </div>
 
@@ -160,6 +175,8 @@ type HubShellProps = {
   email?: string | null;
   displayName?: string | null;
   signedIn?: boolean;
+  authConfigured?: boolean;
+  roleSource?: HubRoleSource;
 };
 
 export function HubShell({
@@ -168,6 +185,8 @@ export function HubShell({
   email = null,
   displayName = null,
   signedIn = false,
+  authConfigured = false,
+  roleSource = "none",
 }: HubShellProps) {
   return (
     <HubRoleProvider
@@ -175,6 +194,8 @@ export function HubShell({
       email={email}
       displayName={displayName}
       signedIn={signedIn}
+      authConfigured={authConfigured}
+      roleSource={roleSource}
     >
       <HubChrome>{children}</HubChrome>
     </HubRoleProvider>

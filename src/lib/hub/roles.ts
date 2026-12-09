@@ -9,6 +9,13 @@ export const HUB_ROLES = [
 
 export type HubRole = (typeof HUB_ROLES)[number];
 
+/** 서버가 역할을 어디서 읽었는지 — 클라이언트 배너·디버깅용 */
+export type HubRoleSource =
+  | "profiles-rpc"
+  | "profiles-select"
+  | "fallback-staff"
+  | "none";
+
 export const HUB_ROLE_LABEL: Record<HubRole, string> = {
   admin: "관리자",
   executive: "임원",

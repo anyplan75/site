@@ -10,6 +10,7 @@ import {
 import {
   HUB_ROLES,
   type HubRole,
+  type HubRoleSource,
   HUB_ROLE_LABEL,
 } from "@/lib/hub/roles";
 
@@ -20,10 +21,12 @@ export type HubAuthMode = "mock" | "authenticated";
 type HubRoleContextValue = {
   role: HubRole;
   setRole: (role: HubRole) => void;
-  /** mock: Auth 없음·개발용 전환 / authenticated: DB 역할 고정 */
+  /** mock: Auth 없음·개발용 전환 / authenticated: DB 역할 고정(또는 Auth 설정됨) */
   mode: HubAuthMode;
   email: string | null;
   displayName: string | null;
+  /** profiles 조회 실패 등으로 사원 폴백 중인지 */
+  usedStaffFallback: boolean;
 };
 
 const HubRoleContext = createContext<HubRoleContextValue | null>(null);
@@ -66,6 +69,9 @@ type ProviderProps = {
   email?: string | null;
   displayName?: string | null;
   signedIn?: boolean;
+  /** Supabase 시크릿이 있으면 true — 이때는 localStorage mock 을 쓰지 않음 */
+  authConfigured?: boolean;
+  roleSource?: HubRoleSource;
 };
 
 export function HubRoleProvider({
@@ -74,6 +80,8 @@ export function HubRoleProvider({
   email = null,
   displayName = null,
   signedIn = false,
+  authConfigured = false,
+  roleSource = "none",
 }: ProviderProps) {
   const mockRole = useSyncExternalStore(
     subscribe,
@@ -81,9 +89,16 @@ export function HubRoleProvider({
     getServerMockRole,
   );
 
-  // 로그인되면 mock 전환 숨김. 프로필 역할 없으면 사원
-  const role: HubRole = signedIn ? (authRole ?? "staff") : mockRole;
-  const effectiveMode: HubAuthMode = signedIn ? "authenticated" : "mock";
+  // Auth 시크릿이 있으면 mock/localStorage 로 절대 떨어지지 않음
+  const useMock = !authConfigured && !signedIn;
+  const role: HubRole = signedIn
+    ? (authRole ?? "staff")
+    : useMock
+      ? mockRole
+      : "staff";
+  const effectiveMode: HubAuthMode = useMock ? "mock" : "authenticated";
+  const usedStaffFallback =
+    signedIn && (roleSource === "fallback-staff" || authRole == null);
 
   const setRole = useCallback(
     (next: HubRole) => {
@@ -106,6 +121,7 @@ export function HubRoleProvider({
         mode: effectiveMode,
         email,
         displayName,
+        usedStaffFallback,
       }}
     >
       {children}
