@@ -47,9 +47,22 @@ export function getSiteUrl(): string {
   );
 }
 
+/**
+ * 서버 전용 Service Role 키 (멤버 초대 Admin API).
+ * NEXT_PUBLIC_ / 브라우저에는 절대 두지 않습니다. 코드에도 값을 넣지 않습니다.
+ */
+export function getSupabaseServiceRoleKey(): string | undefined {
+  return firstEnv("SUPABASE_SERVICE_ROLE_KEY");
+}
+
 /** URL·공개 키가 모두 있으면 Auth 연동 준비됨 */
 export function isSupabaseConfigured(): boolean {
   return Boolean(getSupabaseUrl() && getSupabasePublishableKey());
+}
+
+/** 초대 Admin API에 필요한 Service Role 키가 있는지 */
+export function isServiceRoleConfigured(): boolean {
+  return Boolean(getSupabaseUrl() && getSupabaseServiceRoleKey());
 }
 
 /** 어떤 공개 키 이름이 잡혔는지 (값은 노출하지 않음, 배너 진단용) */

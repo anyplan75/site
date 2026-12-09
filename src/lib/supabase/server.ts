@@ -3,7 +3,9 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import {
   getSupabasePublishableKey,
+  getSupabaseServiceRoleKey,
   getSupabaseUrl,
+  isServiceRoleConfigured,
   isSupabaseConfigured,
 } from "@/lib/supabase/env";
 
@@ -52,6 +54,26 @@ export function createAuthedSupabaseClient(accessToken: string) {
         Authorization: `Bearer ${accessToken}`,
       },
     },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+/**
+ * Auth Admin API용 클라이언트 (멤버 초대 등).
+ * SUPABASE_SERVICE_ROLE_KEY 는 서버 env에만 두고, 이 함수 밖으로는 값을 넘기지 않습니다.
+ */
+export function createServiceRoleSupabaseClient() {
+  if (!isServiceRoleConfigured()) {
+    throw new Error(
+      "SUPABASE_SERVICE_ROLE_KEY 가 없습니다. Cursor Secrets / Vercel Environment Variables에만 등록하세요.",
+    );
+  }
+
+  return createClient(getSupabaseUrl()!, getSupabaseServiceRoleKey()!, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
