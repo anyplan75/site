@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import {
   createAuthedSupabaseClient,
   createServerSupabaseClient,
@@ -83,7 +84,14 @@ export async function listHubMembers(): Promise<{
       };
     }
 
-    const members = (data ?? [])
+    if (!Array.isArray(data)) {
+      return {
+        members: [],
+        error: "멤버 목록 응답 형식이 올바르지 않습니다.",
+      };
+    }
+
+    const members = data
       .map((row) =>
         mapRow(
           row as {
@@ -99,6 +107,7 @@ export async function listHubMembers(): Promise<{
 
     return { members };
   } catch (err) {
+    unstable_rethrow(err);
     const message = err instanceof Error ? err.message : "알 수 없는 오류";
     return { members: [], error: message };
   }
@@ -160,6 +169,7 @@ export async function updateMemberRole(
 
     return { ok: true };
   } catch (err) {
+    unstable_rethrow(err);
     const message = err instanceof Error ? err.message : "알 수 없는 오류";
     return { ok: false, error: message };
   }

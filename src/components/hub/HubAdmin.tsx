@@ -26,6 +26,11 @@ type HubAdminProps = {
   mode: "mock" | "authenticated";
   initialMembers: MemberRow[];
   loadError?: string | null;
+  /**
+   * 서버가 이미 관리자로 통과시킨 경우.
+   * 이 경우 useHubRole 을 호출하지 않아 Provider 밖 SSR/소프트 내비에서도 안전합니다.
+   */
+  serverAllowed?: boolean;
 };
 
 function RoleSelect({
@@ -105,36 +110,57 @@ function AuthMemberRow({ member }: { member: MemberRow }) {
   );
 }
 
-export function HubAdmin({
+function AdminDenied() {
+  return (
+    <div className="space-y-4">
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
+        관리
+      </h1>
+      <p className="max-w-xl text-base leading-relaxed text-fg-muted">
+        이 화면은 관리자만 볼 수 있습니다. 상단에서 역할을 「관리자」로 바꾸거나,
+        관리자 계정으로 로그인해 주세요.
+      </p>
+      <Link
+        href="/hub"
+        className="inline-block text-sm text-accent transition-opacity hover:opacity-80"
+      >
+        허브 홈으로
+      </Link>
+    </div>
+  );
+}
+
+/** mock 전용 — HubRoleProvider 안에서만 역할 게이트 */
+function HubAdminMock({
+  initialMembers,
+}: {
+  initialMembers: MemberRow[];
+}) {
+  const { role } = useHubRole();
+  if (!canAccessAdmin(role)) {
+    return <AdminDenied />;
+  }
+  return (
+    <HubAdminPanel
+      mode="mock"
+      initialMembers={initialMembers}
+      loadError={null}
+    />
+  );
+}
+
+function HubAdminPanel({
   mode,
   initialMembers,
-  loadError = null,
-}: HubAdminProps) {
-  const { role } = useHubRole();
-  const allowed = canAccessAdmin(role);
+  loadError,
+}: {
+  mode: "mock" | "authenticated";
+  initialMembers: MemberRow[];
+  loadError: string | null;
+}) {
   const [mockMembers, setMockMembers] = useState<MemberRow[]>(initialMembers);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
-
-  if (!allowed) {
-    return (
-      <div className="space-y-4">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
-          관리
-        </h1>
-        <p className="max-w-xl text-base leading-relaxed text-fg-muted">
-          이 화면은 관리자만 볼 수 있습니다. 상단에서 역할을 「관리자」로
-          바꾸거나, 관리자 계정으로 로그인해 주세요.
-        </p>
-        <Link
-          href="/hub"
-          className="inline-block text-sm text-accent transition-opacity hover:opacity-80"
-        >
-          허브 홈으로
-        </Link>
-      </div>
-    );
-  }
 
   const members = mode === "mock" ? mockMembers : initialMembers;
 
@@ -232,6 +258,34 @@ export function HubAdmin({
       </section>
     </div>
   );
+}
+
+/**
+ * 관리 화면 진입점.
+ * authenticated + serverAllowed 경로는 useHubRole 을 쓰지 않습니다.
+ */
+export function HubAdmin({
+  mode,
+  initialMembers,
+  loadError = null,
+  serverAllowed = false,
+}: HubAdminProps) {
+  if (mode === "authenticated" && serverAllowed) {
+    return (
+      <HubAdminPanel
+        mode="authenticated"
+        initialMembers={initialMembers}
+        loadError={loadError}
+      />
+    );
+  }
+
+  if (mode === "authenticated") {
+    // 서버 미허용인데 authenticated 로 온 경우 — 거부 UI (context 불필요)
+    return <AdminDenied />;
+  }
+
+  return <HubAdminMock initialMembers={initialMembers} />;
 }
 
 /** 서버에서 넘긴 HubMember → 클라이언트 row */
