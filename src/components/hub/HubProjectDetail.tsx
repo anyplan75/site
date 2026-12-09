@@ -423,12 +423,18 @@ export function HubProjectDetail({
             {project.summary}
           </p>
         ) : null}
-        <p className="text-sm">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <Link
             href={`/hub/projects/${project.id}/rooms`}
             className="text-accent transition-opacity hover:opacity-80"
           >
             회의실 · 논의 기록 →
+          </Link>
+          <Link
+            href={`/hub/projects/${project.id}/sim`}
+            className="text-accent transition-opacity hover:opacity-80"
+          >
+            무대·장비 시뮬레이션 →
           </Link>
         </p>
       </header>

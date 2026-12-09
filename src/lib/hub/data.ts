@@ -4,6 +4,7 @@
  */
 
 import type { HubRole } from "@/lib/hub/roles";
+import type { HubSimCategory } from "@/lib/hub/sim-meta";
 
 /** mock 모드 관리 화면용 멤버 (DB 없음) */
 export type HubMockMember = {
@@ -326,5 +327,130 @@ export const HUB_MOCK_NOTES: HubMockNote[] = [
     isDecision: true,
     authorName: "박현장",
     createdAt: "2026-12-08T11:15:00+09:00",
+  },
+];
+
+/** mock 시뮬 */
+export const HUB_MOCK_SIM_CATALOG: {
+  id: string;
+  code: string;
+  name: string;
+  category: HubSimCategory;
+  widthCells: number;
+  depthCells: number;
+}[] = [
+  {
+    id: "cat-spk-main",
+    code: "spk-main",
+    name: "메인 스피커",
+    category: "audio",
+    widthCells: 1,
+    depthCells: 1,
+  },
+  {
+    id: "cat-led",
+    code: "led-panel",
+    name: "LED 패널(타일)",
+    category: "led",
+    widthCells: 1,
+    depthCells: 1,
+  },
+  {
+    id: "cat-deck",
+    code: "stage-deck-2x1",
+    name: "무대 데크 2×1m",
+    category: "stage",
+    widthCells: 2,
+    depthCells: 1,
+  },
+  {
+    id: "cat-moving",
+    code: "light-moving",
+    name: "무빙 라이트",
+    category: "light",
+    widthCells: 1,
+    depthCells: 1,
+  },
+];
+
+export const HUB_MOCK_SIM_RULES = [
+  {
+    catalogId: "cat-spk-main",
+    accessoryName: "스피커 케이블",
+    accessoryCategory: "cable" as HubSimCategory,
+    qtyPerUnit: 2,
+  },
+  {
+    catalogId: "cat-led",
+    accessoryName: "데이터 케이블",
+    accessoryCategory: "cable" as HubSimCategory,
+    qtyPerUnit: 1,
+  },
+  {
+    catalogId: "cat-deck",
+    accessoryName: "데크 다리/클램프",
+    accessoryCategory: "stage" as HubSimCategory,
+    qtyPerUnit: 4,
+  },
+  {
+    catalogId: "cat-moving",
+    accessoryName: "DMX 케이블",
+    accessoryCategory: "cable" as HubSimCategory,
+    qtyPerUnit: 1,
+  },
+];
+
+export const HUB_MOCK_SIM_SPACES = [
+  {
+    id: "mock-sim-main",
+    projectId: "mock-proj-yearend",
+    title: "메인 홀 무대",
+    summary: "연말 페스티벌 A 메인.",
+    widthCells: 20,
+    depthCells: 12,
+    placementCount: 3,
+    updatedAt: "2026-12-09T20:00:00+09:00",
+  },
+];
+
+export const HUB_MOCK_SIM_PLACEMENTS = [
+  {
+    id: "mock-pl-1",
+    spaceId: "mock-sim-main",
+    catalogId: "cat-deck",
+    catalogName: "무대 데크 2×1m",
+    catalogCategory: "stage" as HubSimCategory,
+    widthCells: 2,
+    depthCells: 1,
+    label: "센터",
+    x: 8,
+    y: 2,
+    qty: 4,
+  },
+  {
+    id: "mock-pl-2",
+    spaceId: "mock-sim-main",
+    catalogId: "cat-spk-main",
+    catalogName: "메인 스피커",
+    catalogCategory: "audio" as HubSimCategory,
+    widthCells: 1,
+    depthCells: 1,
+    label: "L",
+    x: 2,
+    y: 4,
+    qty: 2,
+  },
+  {
+    id: "mock-pl-3",
+    spaceId: "mock-sim-main",
+    catalogId: "cat-led",
+    catalogName: "LED 패널(타일)",
+    catalogCategory: "led" as HubSimCategory,
+    widthCells: 1,
+    depthCells: 1,
+    label: "배경",
+    x: 9,
+    y: 1,
+    qty: 6,
   },
 ];
