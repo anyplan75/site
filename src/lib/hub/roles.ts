@@ -16,11 +16,11 @@ export const HUB_ROLE_LABEL: Record<HubRole, string> = {
   partner: "업무협조",
 };
 
-export type HubSection = "home" | "notices" | "docs" | "schedule";
+export type HubSection = "home" | "notices" | "docs" | "schedule" | "admin";
 
 /** 역할별 메뉴 노출 */
 export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
-  admin: ["home", "notices", "docs", "schedule"],
+  admin: ["home", "notices", "docs", "schedule", "admin"],
   executive: ["home", "notices", "docs", "schedule"],
   staff: ["home", "notices", "docs", "schedule"],
   partner: ["home", "docs", "schedule"],
@@ -31,6 +31,11 @@ export function canManageContent(role: HubRole): boolean {
   return role === "admin";
 }
 
+/** 관리자 화면(/hub/admin) 접근 */
+export function canAccessAdmin(role: HubRole): boolean {
+  return role === "admin";
+}
+
 export function canSeeNotices(role: HubRole): boolean {
   return HUB_ROLE_SECTIONS[role].includes("notices");
 }
@@ -38,7 +43,7 @@ export function canSeeNotices(role: HubRole): boolean {
 export function roleBlurb(role: HubRole): string {
   switch (role) {
     case "admin":
-      return "멤버·공지·문서·일정을 관리하는 권한입니다.";
+      return "멤버 역할·공지·문서·일정을 관리하는 권한입니다. 「관리」에서 역할을 바꿀 수 있습니다.";
     case "executive":
       return "공지와 진행 상황을 중심으로 열람합니다. 의사결정에 필요한 맥락을 빠르게 모아 둡니다.";
     case "staff":
