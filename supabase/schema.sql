@@ -23,6 +23,10 @@ comment on column public.profiles.role is 'admin=관리자, executive=임원, st
 
 alter table public.profiles enable row level security;
 
+-- 테이블 권한 (RLS와 별개 — 없으면 authenticated select 가 42501)
+grant usage on schema public to authenticated;
+grant select, update on table public.profiles to authenticated;
+
 -- 본인 프로필 읽기
 create policy "profiles_select_own"
   on public.profiles
@@ -121,10 +125,11 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- 현재 로그인 사용자의 프로필 보장 + 역할 읽기 (RLS 우회, auth.uid() 범위만)
+-- INSERT/UPDATE 포함 → 반드시 VOLATILE (STABLE 이면 0A000)
 create or replace function public.my_hub_profile()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public
 as $$
@@ -175,8 +180,9 @@ $$;
 revoke all on function public.my_hub_profile() from public;
 grant execute on function public.my_hub_profile() to authenticated;
 
-comment on function public.my_hub_profile() is '[에니플랜]_내허브프로필 — 본인 profiles 보장·역할 JSON 반환';
+comment on function public.my_hub_profile() is '[에니플랜]_내허브프로필 — 본인 profiles 보장·역할 JSON 반환 (VOLATILE)';
 
 -- 기존 DB에 schema.sql 초기본만 적용한 경우: supabase/admin-rls.sql 을 추가로 Run
+-- 배너 42501/0A000 핫픽스만: supabase/my-hub-profile.sql
 -- 역할 미반영 확인: supabase/verify-admin-role.sql
 -- 초대 API용 SUPABASE_SERVICE_ROLE_KEY 는 선택 사항(역할 변경에는 불필요)
