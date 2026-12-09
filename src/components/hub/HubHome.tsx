@@ -50,7 +50,15 @@ export function HubHome() {
         </p>
         {canManageContent(role) ? (
           <p className="text-sm text-fg-muted">
-            관리자 미리보기 — 공지·문서 게시는 Auth 연동 후 활성화됩니다.
+            관리자 —{" "}
+            <Link
+              href="/hub/admin"
+              className="text-accent transition-opacity hover:opacity-80"
+            >
+              멤버·역할 관리
+            </Link>
+            에서 역할을 바꿀 수 있습니다. 공지·문서 게시는 이후 단계에서
+            연결합니다.
           </p>
         ) : null}
       </header>

@@ -30,13 +30,70 @@ create policy "profiles_select_own"
   to authenticated
   using (auth.uid() = id);
 
--- 본인 표시 이름만 수정 (역할 변경은 관리자/서비스 롤)
+-- 본인 표시 이름 등 수정 (role 컬럼 변경은 protect_profile_role 트리거가 막음)
 create policy "profiles_update_own_display"
   on public.profiles
   for update
   to authenticated
   using (auth.uid() = id)
   with check (auth.uid() = id);
+
+-- 현재 사용자가 관리자인지 (RLS 재귀 방지용 security definer)
+create or replace function public.is_hub_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = auth.uid()
+      and p.role = 'admin'
+  );
+$$;
+
+revoke all on function public.is_hub_admin() from public;
+grant execute on function public.is_hub_admin() to authenticated;
+
+-- 관리자: 전체 멤버 읽기
+create policy "profiles_select_admin"
+  on public.profiles
+  for select
+  to authenticated
+  using (public.is_hub_admin());
+
+-- 관리자: 역할 포함 전체 행 수정 (SERVICE_ROLE 키 없이 관리자 세션으로 가능)
+create policy "profiles_update_admin"
+  on public.profiles
+  for update
+  to authenticated
+  using (public.is_hub_admin())
+  with check (public.is_hub_admin());
+
+-- 비관리자가 본인 role 을 올리는 것 방지
+create or replace function public.protect_profile_role()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.role is distinct from old.role then
+    if auth.uid() is not null and not public.is_hub_admin() then
+      raise exception '역할은 관리자만 변경할 수 있습니다.';
+    end if;
+  end if;
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_protect_role on public.profiles;
+create trigger profiles_protect_role
+  before update on public.profiles
+  for each row execute function public.protect_profile_role();
 
 -- 신규 가입 시 프로필 자동 생성 (기본 사원)
 create or replace function public.handle_new_user()
@@ -63,5 +120,5 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- 관리자만 다른 멤버 역할 조회·변경하려면 서비스 롤 또는 별도 정책 추가
--- (초대·역할 승격은 Phase 2 후반 — SUPABASE_SERVICE_ROLE_KEY 는 서버 전용)
+-- 기존 DB에 schema.sql 초기본만 적용한 경우: supabase/admin-rls.sql 을 추가로 Run
+-- 초대 API용 SUPABASE_SERVICE_ROLE_KEY 는 선택 사항(역할 변경에는 불필요)

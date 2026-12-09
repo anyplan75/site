@@ -23,6 +23,7 @@ const NAV: { section: HubSection; href: string; label: string }[] = [
   { section: "notices", href: "/hub/notices", label: "공지" },
   { section: "docs", href: "/hub/docs", label: "문서" },
   { section: "schedule", href: "/hub/schedule", label: "일정" },
+  { section: "admin", href: "/hub/admin", label: "관리" },
 ];
 
 function HubChrome({ children }: { children: ReactNode }) {

@@ -1,4 +1,47 @@
-/** Phase 2용 더미 공지·문서·일정. Auth/DB 연동 시 교체합니다. */
+/** Phase 2용 더미 공지·문서·일정·멤버. Auth/DB 연동 시 교체합니다. */
+
+import type { HubRole } from "@/lib/hub/roles";
+
+/** mock 모드 관리 화면용 멤버 (DB 없음) */
+export type HubMockMember = {
+  id: string;
+  email: string;
+  displayName: string;
+  role: HubRole;
+};
+
+export const HUB_MOCK_MEMBERS: HubMockMember[] = [
+  {
+    id: "mock-admin",
+    email: "anyplan@me.com",
+    displayName: "에니플랜 관리",
+    role: "admin",
+  },
+  {
+    id: "mock-exec",
+    email: "director@anyplan.me",
+    displayName: "김임원",
+    role: "executive",
+  },
+  {
+    id: "mock-staff-1",
+    email: "staff@anyplan.me",
+    displayName: "이사원",
+    role: "staff",
+  },
+  {
+    id: "mock-staff-2",
+    email: "field@anyplan.me",
+    displayName: "박현장",
+    role: "staff",
+  },
+  {
+    id: "mock-partner",
+    email: "partner@example.com",
+    displayName: "협력 담당",
+    role: "partner",
+  },
+];
 
 export type HubNotice = {
   id: string;
