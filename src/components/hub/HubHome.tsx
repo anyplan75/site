@@ -48,19 +48,28 @@ export function HubHome() {
           오늘 확인할 공지와 일정, 자주 쓰는 문서를 한곳에 모아 두었습니다.
           실제 로그인이 연결되면 본인 역할로 자동 열립니다.
         </p>
-        {canManageContent(role) ? (
-          <p className="text-sm text-fg-muted">
-            관리자 —{" "}
-            <Link
-              href="/hub/admin"
-              className="text-accent transition-opacity hover:opacity-80"
-            >
-              멤버·역할 관리
-            </Link>
-            에서 역할을 바꿀 수 있습니다. 공지·문서 게시는 이후 단계에서
-            연결합니다.
-          </p>
-        ) : null}
+        <p className="text-sm text-fg-muted">
+          <Link
+            href="/hub/projects"
+            className="text-accent transition-opacity hover:opacity-80"
+          >
+            프로젝트
+          </Link>
+          에서 소속 현장·영상 작업을 확인합니다.
+          {canManageContent(role) ? (
+            <>
+              {" "}
+              관리자 —{" "}
+              <Link
+                href="/hub/admin"
+                className="text-accent transition-opacity hover:opacity-80"
+              >
+                멤버·역할 관리
+              </Link>
+              에서 역할을 바꿀 수 있습니다.
+            </>
+          ) : null}
+        </p>
       </header>
 
       {canSeeNotices(role) ? (

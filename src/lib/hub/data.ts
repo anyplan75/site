@@ -190,3 +190,32 @@ export const HUB_SCHEDULE: HubScheduleItem[] = [
     forPartner: true,
   },
 ];
+
+/** mock 모드 프로젝트 목록 (DB 없음) */
+export type HubMockProject = {
+  id: string;
+  name: string;
+  summary: string;
+  status: "active" | "paused" | "done";
+  memberIds: string[];
+  updatedAt: string;
+};
+
+export const HUB_MOCK_PROJECTS: HubMockProject[] = [
+  {
+    id: "mock-proj-yearend",
+    name: "연말 페스티벌 A",
+    summary: "메인 무대·LED·음향 패키지. 기획부터 철수까지.",
+    status: "active",
+    memberIds: ["mock-admin", "mock-exec", "mock-staff-1", "mock-partner"],
+    updatedAt: "2026-12-09T10:00:00+09:00",
+  },
+  {
+    id: "mock-proj-brand",
+    name: "브랜드 런칭 영상",
+    summary: "기획·홍보 영상 2편 + 현장 스틸.",
+    status: "paused",
+    memberIds: ["mock-staff-2", "mock-exec"],
+    updatedAt: "2026-12-05T16:30:00+09:00",
+  },
+];
