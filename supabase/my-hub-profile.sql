@@ -1,36 +1,20 @@
--- 에니플랜 멤버 허브 — 최소본: 본인 프로필 읽기 RPC + 권한
+-- 에니플랜 멤버 허브 — 최소 핫픽스 (배너 원인 42501 / 0A000)
 -- Supabase Dashboard → SQL Editor → 전부 붙여넣고 Run (한 번이면 됨)
 -- 프로젝트: nqmbkdxjhnsccdqowwbj
 --
--- 이 파일만으로도 허브가 profiles.role 을 읽을 수 있게 합니다.
--- (전체 admin-rls.sql 을 아직 안 돌렸거나, my_hub_profile 만 빠졌을 때)
+-- 원인:
+--   profiles.select [42501] permission denied for table profiles
+--   my_hub_profile [0A000] INSERT is not allowed in a non-volatile function
+-- 조치:
+--   GRANT SELECT(/UPDATE) ON profiles + my_hub_profile 을 VOLATILE 로 재정의
 
--- 테이블 권한 (없으면 select 가 permission denied)
 grant usage on schema public to authenticated;
 grant select, update on table public.profiles to authenticated;
 
--- 본인 행 읽기 정책 (없을 때만 새로 만듦)
-do $$
-begin
-  if not exists (
-    select 1 from pg_policies
-    where schemaname = 'public'
-      and tablename = 'profiles'
-      and policyname = 'profiles_select_own'
-  ) then
-    create policy "profiles_select_own"
-      on public.profiles
-      for select
-      to authenticated
-      using (auth.uid() = id);
-  end if;
-end $$;
-
--- 본인 프로필 보장 + 역할 JSON (RLS 우회, auth.uid() 범위만)
 create or replace function public.my_hub_profile()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public
 as $$
@@ -81,7 +65,7 @@ $$;
 revoke all on function public.my_hub_profile() from public;
 grant execute on function public.my_hub_profile() to authenticated;
 
-comment on function public.my_hub_profile() is '[에니플랜]_내허브프로필 — 본인 profiles 보장·역할 JSON 반환';
+comment on function public.my_hub_profile() is '[에니플랜]_내허브프로필 — 본인 profiles 보장·역할 JSON 반환 (VOLATILE)';
 
--- 배포 확인 (SQL Editor에서는 auth.uid()=null 이라 아래는 null 이 정상)
--- select to_regprocedure('public.my_hub_profile()') is not null as rpc_installed;
+-- 배포 확인 (SQL Editor에서는 auth.uid()=null 이라 select my_hub_profile() 은 null 이 정상)
+-- select provolatile from pg_proc where proname = 'my_hub_profile';  -- 'v' = volatile

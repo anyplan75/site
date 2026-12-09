@@ -69,10 +69,15 @@ comment on function public.is_hub_admin() is '[에니플랜]_관리자여부 —
 
 -- 현재 로그인 사용자의 프로필 보장 + 역할 읽기 (RLS 우회, auth.uid() 범위만)
 -- 허브 서버가 profiles select 가 비어도(정책·고아 행) 본인 역할을 읽을 수 있게 합니다.
+-- 테이블 권한 (RLS와 별개 — 없으면 select 가 42501 permission denied)
+grant usage on schema public to authenticated;
+grant select, update on table public.profiles to authenticated;
+
+-- INSERT/UPDATE 가 있으므로 STABLE 금지 → VOLATILE (아니면 0A000)
 create or replace function public.my_hub_profile()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public
 as $$
@@ -124,4 +129,4 @@ $$;
 revoke all on function public.my_hub_profile() from public;
 grant execute on function public.my_hub_profile() to authenticated;
 
-comment on function public.my_hub_profile() is '[에니플랜]_내허브프로필 — 본인 profiles 보장·역할 JSON 반환';
+comment on function public.my_hub_profile() is '[에니플랜]_내허브프로필 — 본인 profiles 보장·역할 JSON 반환 (VOLATILE)';
