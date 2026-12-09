@@ -1,9 +1,18 @@
 import { notFound, redirect } from "next/navigation";
 import { HubProjectDetail } from "@/components/hub/HubProjectDetail";
-import { HUB_MOCK_MEMBERS, HUB_MOCK_PROJECTS } from "@/lib/hub/data";
+import {
+  HUB_MOCK_MEMBERS,
+  HUB_MOCK_PROJECTS,
+  HUB_MOCK_SHARE_ITEMS,
+} from "@/lib/hub/data";
 import { getHubAuthSession } from "@/lib/hub/profile";
-import { getHubProject, listAssignableMembers } from "@/lib/hub/projects";
+import {
+  getHubProject,
+  listAssignableMembers,
+  listHubProjects,
+} from "@/lib/hub/projects";
 import type { HubProjectStatus } from "@/lib/hub/project-meta";
+import { listShareItems } from "@/lib/hub/visibility";
 import { canEditProject } from "@/lib/hub/roles";
 
 type PageProps = {
@@ -37,9 +46,18 @@ export default async function HubProjectDetailPage({ params }: PageProps) {
 
     const canEdit =
       session.role != null && canEditProject(session.role);
-    const assignableResult = canEdit
-      ? await listAssignableMembers()
-      : { members: [], error: undefined };
+    const [assignableResult, shareResult, projectsResult] = await Promise.all([
+      canEdit
+        ? listAssignableMembers()
+        : Promise.resolve({ members: [], error: undefined as string | undefined }),
+      listShareItems({ projectId: id }),
+      canEdit
+        ? listHubProjects()
+        : Promise.resolve({
+            projects: [],
+            error: undefined as string | undefined,
+          }),
+    ]);
 
     return (
       <HubProjectDetail
@@ -63,6 +81,31 @@ export default async function HubProjectDetailPage({ params }: PageProps) {
           displayName: m.displayName,
           role: m.role,
         }))}
+        shareItems={shareResult.items.map((i) => ({
+          id: i.id,
+          kind: i.kind,
+          title: i.title,
+          body: i.body,
+          whenLabel: i.whenLabel,
+          place: i.place,
+          status: i.status,
+          projectId: i.projectId,
+          audiences: i.audiences,
+        }))}
+        shareMembers={assignableResult.members.map((m) => ({
+          id: m.id,
+          email: m.email,
+          displayName: m.displayName,
+          role: m.role,
+        }))}
+        shareProjects={projectsResult.projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+        }))}
+        shareError={
+          [shareResult.error, projectsResult.error].filter(Boolean).join(" ") ||
+          null
+        }
         loadError={
           error || assignableResult.error
             ? [error, assignableResult.error].filter(Boolean).join(" ")
@@ -72,7 +115,6 @@ export default async function HubProjectDetailPage({ params }: PageProps) {
     );
   }
 
-  // mock
   const mock = HUB_MOCK_PROJECTS.find((p) => p.id === id);
   if (!mock) {
     redirect("/hub/projects");
@@ -87,6 +129,37 @@ export default async function HubProjectDetailPage({ params }: PageProps) {
       displayName: m.displayName,
       role: m.role,
     }));
+
+  const shareItems = HUB_MOCK_SHARE_ITEMS.filter(
+    (s) => s.projectId === mock.id,
+  ).map((item) => ({
+    id: item.id,
+    kind: item.kind,
+    title: item.title,
+    body: item.body,
+    whenLabel: item.whenLabel,
+    place: item.place,
+    status: item.status,
+    projectId: item.projectId,
+    audiences: [
+      ...item.audienceProfileIds.map((pid) => {
+        const m = HUB_MOCK_MEMBERS.find((x) => x.id === pid);
+        return {
+          type: "profile" as const,
+          id: pid,
+          label: m?.displayName || m?.email || "인원",
+        };
+      }),
+      ...item.audienceProjectIds.map((pid) => {
+        const p = HUB_MOCK_PROJECTS.find((x) => x.id === pid);
+        return {
+          type: "project" as const,
+          id: pid,
+          label: p?.name || "프로젝트",
+        };
+      }),
+    ],
+  }));
 
   return (
     <HubProjectDetail
@@ -104,6 +177,17 @@ export default async function HubProjectDetailPage({ params }: PageProps) {
         email: m.email,
         displayName: m.displayName,
         role: m.role,
+      }))}
+      shareItems={shareItems}
+      shareMembers={HUB_MOCK_MEMBERS.map((m) => ({
+        id: m.id,
+        email: m.email,
+        displayName: m.displayName,
+        role: m.role,
+      }))}
+      shareProjects={HUB_MOCK_PROJECTS.map((p) => ({
+        id: p.id,
+        name: p.name,
       }))}
     />
   );

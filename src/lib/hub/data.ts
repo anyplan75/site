@@ -222,3 +222,44 @@ export const HUB_MOCK_PROJECTS: HubMockProject[] = [
     updatedAt: "2026-12-05T16:30:00+09:00",
   },
 ];
+
+/** mock 일정·업무 + 공개 대상 */
+export type HubMockShareItem = {
+  id: string;
+  kind: "schedule" | "task";
+  projectId: string | null;
+  title: string;
+  body: string;
+  whenLabel: string;
+  place: string;
+  status: "예정" | "진행" | "완료" | "보류";
+  audienceProfileIds: string[];
+  audienceProjectIds: string[];
+};
+
+export const HUB_MOCK_SHARE_ITEMS: HubMockShareItem[] = [
+  {
+    id: "mock-share-1",
+    kind: "schedule",
+    projectId: "mock-proj-yearend",
+    title: "메인 무대 리허설",
+    body: "LED·음향 큐 확인. 파트너 조명 팀 참석.",
+    whenLabel: "2026-12-12 14:00",
+    place: "현장",
+    status: "예정",
+    audienceProfileIds: ["mock-partner"],
+    audienceProjectIds: ["mock-proj-yearend"],
+  },
+  {
+    id: "mock-share-2",
+    kind: "task",
+    projectId: "mock-proj-brand",
+    title: "1차 컷 피드백 정리",
+    body: "자막 톤·BGM 후보 메모.",
+    whenLabel: "",
+    place: "편집실",
+    status: "진행",
+    audienceProfileIds: ["mock-staff-2", "mock-exec"],
+    audienceProjectIds: [],
+  },
+];
