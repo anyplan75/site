@@ -1,4 +1,4 @@
-/** 에니플랜 멤버 허브 역할 (Auth 연동 전 mock) */
+/** 에니플랜 멤버 허브 역할 — Auth 전 mock / 로그인 후 profiles.role */
 
 export const HUB_ROLES = [
   "admin",
@@ -38,7 +38,7 @@ export function canSeeNotices(role: HubRole): boolean {
 export function roleBlurb(role: HubRole): string {
   switch (role) {
     case "admin":
-      return "멤버·공지·문서·일정을 관리하는 권한입니다. 지금은 미리보기용으로 전환해 확인할 수 있습니다.";
+      return "멤버·공지·문서·일정을 관리하는 권한입니다.";
     case "executive":
       return "공지와 진행 상황을 중심으로 열람합니다. 의사결정에 필요한 맥락을 빠르게 모아 둡니다.";
     case "staff":
