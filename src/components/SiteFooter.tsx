@@ -1,0 +1,23 @@
+import { BrandMark } from "./BrandMark";
+
+export function SiteFooter() {
+  return (
+    <footer className="border-t border-line bg-bg px-5 py-10 sm:px-8">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <BrandMark />
+        <div className="text-sm text-fg-muted">
+          <p>
+            문의{" "}
+            <a
+              href="mailto:anyplan@me.com"
+              className="text-fg transition-colors hover:text-accent"
+            >
+              anyplan@me.com
+            </a>
+          </p>
+          <p className="mt-2">© 2026 Anyplan. All rights reserved.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
