@@ -348,7 +348,7 @@ function CreateFields() {
         <input
           name="whenLabel"
           className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
-          placeholder="예: 2026-12-12 14:00"
+          placeholder="예: 2026-12-12 14:00 (캘린더용 YYYY-MM-DD)"
         />
       </label>
       <label className="block space-y-1.5">

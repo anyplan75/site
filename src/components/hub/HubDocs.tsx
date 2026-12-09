@@ -1,29 +1,61 @@
 "use client";
 
+import Link from "next/link";
 import { useHubRole } from "@/components/hub/HubRoleContext";
-import { HUB_DOCS } from "@/lib/hub/data";
+import {
+  DOCUMENT_SOURCE_LABEL,
+  HUB_VISIBILITY_LABEL,
+  type HubDocumentRecord,
+} from "@/lib/hub/document-shared";
 import { canManageContent } from "@/lib/hub/roles";
 
-export function HubDocs() {
+type HubDocsProps = {
+  documents: HubDocumentRecord[];
+  loadError?: string | null;
+  mode: "mock" | "authenticated";
+};
+
+export function HubDocs({
+  documents,
+  loadError = null,
+  mode,
+}: HubDocsProps) {
   const { role } = useHubRole();
   const list =
-    role === "partner" ? HUB_DOCS.filter((d) => d.forPartner) : HUB_DOCS;
+    mode === "mock" && role === "partner"
+      ? documents.filter(
+          (d) => d.visibility === "all" || d.visibility === "partner",
+        )
+      : documents;
 
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
-          문서
-        </h1>
-        <p className="max-w-xl text-base text-fg-muted">
-          현장에서 바로 쓰는 가이드와 양식입니다. 파일 다운로드는 저장소 연동
-          후 연결됩니다.
-        </p>
-        {canManageContent(role) ? (
-          <p className="text-sm text-accent">
-            관리자 — 문서 업로드·권한 설정은 Auth·Storage 연결 후 열립니다.
-          </p>
-        ) : null}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
+              문서
+            </h1>
+            <p className="max-w-xl text-base text-fg-muted">
+              현장에서 바로 쓰는 가이드와 양식입니다. Drive 업로드는 후속으로
+              이어지고, 지금은 링크·파일 주소로 등록합니다.
+            </p>
+          </div>
+          {canManageContent(role) ? (
+            mode === "authenticated" ? (
+              <Link
+                href="/hub/docs/new"
+                className="rounded-md border border-accent px-3 py-1.5 text-sm text-accent transition-opacity hover:opacity-80"
+              >
+                문서 등록
+              </Link>
+            ) : (
+              <p className="text-sm text-fg-muted">
+                mock — Auth 연결 후 등록이 열립니다.
+              </p>
+            )
+          ) : null}
+        </div>
         {role === "partner" ? (
           <p className="text-sm text-fg-muted">
             파트너용으로 공유된 문서만 표시됩니다.
@@ -31,26 +63,48 @@ export function HubDocs() {
         ) : null}
       </header>
 
-      <ul className="divide-y divide-line border-y border-line">
-        {list.map((d) => (
-          <li
-            key={d.id}
-            className="flex flex-col gap-1 py-5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
-          >
-            <div>
-              <p className="text-xs text-fg-muted">{d.category}</p>
-              <h2 className="mt-1 text-lg font-medium text-fg">{d.title}</h2>
-              <p className="mt-1 max-w-xl text-sm text-fg-muted">{d.summary}</p>
-            </div>
-            <time
-              className="shrink-0 text-xs text-fg-muted"
-              dateTime={d.updated}
-            >
-              갱신 {d.updated}
-            </time>
-          </li>
-        ))}
-      </ul>
+      {loadError ? (
+        <p className="text-sm text-red-400" role="alert">
+          {loadError}
+        </p>
+      ) : null}
+
+      {list.length === 0 && !loadError ? (
+        <p className="text-sm text-fg-muted">등록된 문서가 없습니다.</p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line">
+          {list.map((d) => (
+            <li key={d.id}>
+              <Link
+                href={`/hub/docs/${d.id}`}
+                className="flex flex-col gap-1 py-5 transition-opacity hover:opacity-90 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+              >
+                <div>
+                  <p className="text-xs text-fg-muted">
+                    {d.category}
+                    <span className="mx-2 text-line">·</span>
+                    {HUB_VISIBILITY_LABEL[d.visibility]}
+                    <span className="mx-2 text-line">·</span>
+                    {DOCUMENT_SOURCE_LABEL[d.sourceType]}
+                  </p>
+                  <h2 className="mt-1 text-lg font-medium text-fg">
+                    {d.title}
+                  </h2>
+                  <p className="mt-1 max-w-xl text-sm text-fg-muted">
+                    {d.summary}
+                  </p>
+                </div>
+                <time
+                  className="shrink-0 text-xs text-fg-muted"
+                  dateTime={d.updated}
+                >
+                  갱신 {d.updated}
+                </time>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
