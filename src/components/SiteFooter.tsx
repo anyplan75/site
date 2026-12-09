@@ -17,6 +17,7 @@ export function SiteFooter() {
               anyplan@me.com
             </a>
           </p>
+          <p className="mt-2">회사명 (주)에니플랜</p>
           <p className="mt-2">© 2026 Anyplan. All rights reserved.</p>
         </div>
       </div>
