@@ -31,11 +31,11 @@ export function Hero() {
         >
           행사와 브랜드를 빛내는
           <br />
-          영상·미디어·현장 기술
+          행사 기획·영상·미디어·현장 기술
         </h1>
         <p className="animate-rise-delay-2 mt-5 max-w-xl text-base leading-relaxed text-fg-muted sm:text-lg">
-          새롭게 도약하는 이의 동반자. 기획·홍보 영상부터 미디어 사진,
-          음향·조명·LED 렌탈과 설치까지 에니플랜이 한 흐름으로 준비합니다.
+          새롭게 도약하는 이의 동반자. 행사 기획과 기획·홍보 영상부터 미디어
+          사진, 음향·조명·LED 렌탈과 설치까지 에니플랜이 한 흐름으로 준비합니다.
         </p>
         <div className="animate-rise-delay-3 mt-9 flex flex-wrap items-center gap-3">
           <a
