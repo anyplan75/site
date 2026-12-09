@@ -2,23 +2,34 @@
 
 import Link from "next/link";
 import { useHubRole } from "@/components/hub/HubRoleContext";
-import { HUB_DOCS, HUB_SCHEDULE } from "@/lib/hub/data";
+import type { HubDocumentRecord } from "@/lib/hub/document-shared";
 import type { HubNoticeRecord } from "@/lib/hub/notice-shared";
+import type { HubShareKind, HubShareStatus } from "@/lib/hub/visibility-meta";
 import {
   canManageContent,
   canSeeNotices,
   HUB_ROLE_LABEL,
 } from "@/lib/hub/roles";
 
-function filterDocs(role: ReturnType<typeof useHubRole>["role"]) {
-  if (role === "partner") return HUB_DOCS.filter((d) => d.forPartner);
-  return HUB_DOCS;
-}
+type HomeScheduleItem = {
+  id: string;
+  kind: HubShareKind;
+  title: string;
+  whenLabel: string;
+  status: HubShareStatus;
+};
 
-function filterSchedule(role: ReturnType<typeof useHubRole>["role"]) {
-  if (role === "partner") return HUB_SCHEDULE.filter((s) => s.forPartner);
-  return HUB_SCHEDULE;
-}
+type HubHomeProps = {
+  noticesMode: "mock" | "authenticated";
+  notices: HubNoticeRecord[];
+  noticesError?: string | null;
+  docsMode?: "mock" | "authenticated";
+  documents?: HubDocumentRecord[];
+  docsError?: string | null;
+  scheduleMode?: "mock" | "authenticated";
+  scheduleItems?: HomeScheduleItem[];
+  scheduleError?: string | null;
+};
 
 function filterNoticesForRole(
   notices: HubNoticeRecord[],
@@ -33,16 +44,28 @@ function filterNoticesForRole(
   return notices;
 }
 
-type HubHomeProps = {
-  noticesMode: "mock" | "authenticated";
-  notices: HubNoticeRecord[];
-  noticesError?: string | null;
-};
+function filterDocs(
+  role: ReturnType<typeof useHubRole>["role"],
+  documents: HubDocumentRecord[],
+  mode: "mock" | "authenticated",
+) {
+  if (mode === "mock" && role === "partner") {
+    return documents.filter(
+      (d) => d.visibility === "all" || d.visibility === "partner",
+    );
+  }
+  return documents;
+}
 
 export function HubHome({
   noticesMode,
   notices,
   noticesError = null,
+  docsMode = "mock",
+  documents = [],
+  docsError = null,
+  scheduleItems = [],
+  scheduleError = null,
 }: HubHomeProps) {
   const { role } = useHubRole();
 
@@ -54,8 +77,8 @@ export function HubHome({
         : [];
 
   const recent = visibleNotices.slice(0, 3);
-  const docs = filterDocs(role).slice(0, 3);
-  const upcoming = filterSchedule(role)
+  const docs = filterDocs(role, documents, docsMode).slice(0, 3);
+  const upcoming = scheduleItems
     .filter((s) => s.status !== "완료")
     .slice(0, 3);
 
@@ -166,18 +189,31 @@ export function HubHome({
             전체 보기
           </Link>
         </div>
-        <ul className="divide-y divide-line border-y border-line">
-          {upcoming.map((s) => (
-            <li
-              key={s.id}
-              className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-4"
-            >
-              <span className="text-xs text-accent">{s.status}</span>
-              <span className="text-fg">{s.title}</span>
-              <span className="text-sm text-fg-muted">{s.when}</span>
-            </li>
-          ))}
-        </ul>
+        {scheduleError ? (
+          <p className="text-sm text-red-400" role="alert">
+            {scheduleError}
+          </p>
+        ) : upcoming.length === 0 ? (
+          <p className="text-sm text-fg-muted">다가오는 일정이 없습니다.</p>
+        ) : (
+          <ul className="divide-y divide-line border-y border-line">
+            {upcoming.map((s) => (
+              <li
+                key={s.id}
+                className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-4"
+              >
+                <span className="text-xs text-accent">{s.status}</span>
+                <Link
+                  href="/hub/schedule"
+                  className="text-fg transition-opacity hover:opacity-80"
+                >
+                  {s.title}
+                </Link>
+                <span className="text-sm text-fg-muted">{s.whenLabel}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby="hub-home-docs">
@@ -195,14 +231,27 @@ export function HubHome({
             전체 보기
           </Link>
         </div>
-        <ul className="divide-y divide-line border-y border-line">
-          {docs.map((d) => (
-            <li key={d.id} className="py-4">
-              <p className="text-xs text-fg-muted">{d.category}</p>
-              <p className="mt-1 text-fg">{d.title}</p>
-            </li>
-          ))}
-        </ul>
+        {docsError ? (
+          <p className="text-sm text-red-400" role="alert">
+            {docsError}
+          </p>
+        ) : docs.length === 0 ? (
+          <p className="text-sm text-fg-muted">등록된 문서가 없습니다.</p>
+        ) : (
+          <ul className="divide-y divide-line border-y border-line">
+            {docs.map((d) => (
+              <li key={d.id} className="py-4">
+                <p className="text-xs text-fg-muted">{d.category}</p>
+                <Link
+                  href={`/hub/docs/${d.id}`}
+                  className="mt-1 block text-fg transition-opacity hover:opacity-80"
+                >
+                  {d.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
