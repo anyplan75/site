@@ -120,5 +120,63 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- 현재 로그인 사용자의 프로필 보장 + 역할 읽기 (RLS 우회, auth.uid() 범위만)
+create or replace function public.my_hub_profile()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  result jsonb;
+begin
+  if uid is null then
+    return null;
+  end if;
+
+  insert into public.profiles (id, email, display_name, role)
+  select
+    u.id,
+    u.email,
+    coalesce(
+      u.raw_user_meta_data->>'display_name',
+      split_part(coalesce(u.email, ''), '@', 1)
+    ),
+    'staff'::public.hub_role
+  from auth.users u
+  where u.id = uid
+  on conflict (id) do nothing;
+
+  update public.profiles p
+  set
+    email = coalesce(p.email, u.email),
+    updated_at = now()
+  from auth.users u
+  where p.id = uid
+    and u.id = uid
+    and p.email is null
+    and u.email is not null;
+
+  select jsonb_build_object(
+    'role', p.role,
+    'email', p.email,
+    'display_name', p.display_name
+  )
+  into result
+  from public.profiles p
+  where p.id = uid;
+
+  return result;
+end;
+$$;
+
+revoke all on function public.my_hub_profile() from public;
+grant execute on function public.my_hub_profile() to authenticated;
+
+comment on function public.my_hub_profile() is '[에니플랜]_내허브프로필 — 본인 profiles 보장·역할 JSON 반환';
+
 -- 기존 DB에 schema.sql 초기본만 적용한 경우: supabase/admin-rls.sql 을 추가로 Run
+-- 역할 미반영 확인: supabase/verify-admin-role.sql
 -- 초대 API용 SUPABASE_SERVICE_ROLE_KEY 는 선택 사항(역할 변경에는 불필요)

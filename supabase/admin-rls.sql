@@ -66,3 +66,62 @@ create trigger profiles_protect_role
   for each row execute function public.protect_profile_role();
 
 comment on function public.is_hub_admin() is '[에니플랜]_관리자여부 — profiles.role=admin 이면 true';
+
+-- 현재 로그인 사용자의 프로필 보장 + 역할 읽기 (RLS 우회, auth.uid() 범위만)
+-- 허브 서버가 profiles select 가 비어도(정책·고아 행) 본인 역할을 읽을 수 있게 합니다.
+create or replace function public.my_hub_profile()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  result jsonb;
+begin
+  if uid is null then
+    return null;
+  end if;
+
+  insert into public.profiles (id, email, display_name, role)
+  select
+    u.id,
+    u.email,
+    coalesce(
+      u.raw_user_meta_data->>'display_name',
+      split_part(coalesce(u.email, ''), '@', 1)
+    ),
+    'staff'::public.hub_role
+  from auth.users u
+  where u.id = uid
+  on conflict (id) do nothing;
+
+  -- 이메일이 비어 있으면 auth.users 기준으로 채움 (역할은 바꾸지 않음)
+  update public.profiles p
+  set
+    email = coalesce(p.email, u.email),
+    updated_at = now()
+  from auth.users u
+  where p.id = uid
+    and u.id = uid
+    and p.email is null
+    and u.email is not null;
+
+  select jsonb_build_object(
+    'role', p.role,
+    'email', p.email,
+    'display_name', p.display_name
+  )
+  into result
+  from public.profiles p
+  where p.id = uid;
+
+  return result;
+end;
+$$;
+
+revoke all on function public.my_hub_profile() from public;
+grant execute on function public.my_hub_profile() to authenticated;
+
+comment on function public.my_hub_profile() is '[에니플랜]_내허브프로필 — 본인 profiles 보장·역할 JSON 반환';

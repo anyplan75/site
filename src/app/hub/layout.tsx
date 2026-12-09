@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { HubShell } from "@/components/hub/HubShell";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
@@ -12,12 +13,19 @@ export const metadata: Metadata = {
 async function HubShellWithAuth({ children }: { children: ReactNode }) {
   const session = await getHubAuthSession();
 
+  // Auth 시크릿이 있는데 세션이 없으면 mock 으로 떨어지지 않고 로그인으로
+  if (session.authConfigured && !session.signedIn) {
+    redirect("/login?next=/hub");
+  }
+
   return (
     <HubShell
       signedIn={session.signedIn}
+      authConfigured={session.authConfigured}
       authRole={session.role}
       email={session.email}
       displayName={session.displayName}
+      roleSource={session.roleSource}
     >
       {children}
     </HubShell>
