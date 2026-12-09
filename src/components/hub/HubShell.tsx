@@ -14,6 +14,7 @@ import {
   HUB_ROLE_SECTIONS,
   canManageContent,
   roleBlurb,
+  type HubRole,
   type HubSection,
 } from "@/lib/hub/roles";
 
@@ -26,10 +27,10 @@ const NAV: { section: HubSection; href: string; label: string }[] = [
 
 function HubChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { role, setRole } = useHubRole();
+  const { role, setRole, mode, email, displayName } = useHubRole();
   const allowed = new Set(HUB_ROLE_SECTIONS[role]);
-
   const navItems = NAV.filter((item) => allowed.has(item.section));
+  const isAuth = mode === "authenticated";
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-bg text-fg">
@@ -44,30 +45,56 @@ function HubChrome({ children }: { children: ReactNode }) {
                 멤버 허브
               </span>
             </div>
-            <div className="flex items-center gap-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
               <Link
                 href="/"
                 className="text-fg-muted transition-colors hover:text-fg"
               >
                 공개 사이트
               </Link>
-              <label className="flex items-center gap-2 text-fg-muted">
-                <span className="sr-only">역할 전환</span>
-                <select
-                  className="rounded-md border border-line bg-bg-elevated px-2.5 py-1.5 text-sm text-fg outline-none focus:border-accent"
-                  value={role}
-                  onChange={(e) =>
-                    setRole(e.target.value as (typeof HUB_ROLES)[number])
-                  }
-                  aria-label="미리보기 역할"
-                >
-                  {HUB_ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {HUB_ROLE_LABEL[r]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {isAuth ? (
+                <>
+                  <span className="text-fg-muted">
+                    {displayName || email || HUB_ROLE_LABEL[role]}
+                    <span className="mx-1.5 text-line">·</span>
+                    {HUB_ROLE_LABEL[role]}
+                  </span>
+                  <form action="/auth/signout" method="post">
+                    <button
+                      type="submit"
+                      className="text-fg-muted transition-colors hover:text-fg"
+                    >
+                      로그아웃
+                    </button>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className="text-fg-muted transition-colors hover:text-fg"
+                  >
+                    로그인
+                  </Link>
+                  <label className="flex items-center gap-2 text-fg-muted">
+                    <span className="sr-only">역할 전환</span>
+                    <select
+                      className="rounded-md border border-line bg-bg-elevated px-2.5 py-1.5 text-sm text-fg outline-none focus:border-accent"
+                      value={role}
+                      onChange={(e) =>
+                        setRole(e.target.value as (typeof HUB_ROLES)[number])
+                      }
+                      aria-label="미리보기 역할"
+                    >
+                      {HUB_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {HUB_ROLE_LABEL[r]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
             </div>
           </div>
 
@@ -104,27 +131,50 @@ function HubChrome({ children }: { children: ReactNode }) {
           {canManageContent(role) ? (
             <>
               {" "}
-              <span className="text-accent">쓰기·관리 안내가 함께 표시됩니다.</span>
+              <span className="text-accent">
+                쓰기·관리 안내가 함께 표시됩니다.
+              </span>
             </>
           ) : null}
         </p>
         <p className="mb-8 text-xs text-fg-muted">
-          로그인·계정 연동 전입니다. 위 역할 선택으로 메뉴·권한 차이만 미리
-          봅니다.
+          {isAuth
+            ? "로그인된 계정 역할로 메뉴·권한이 적용됩니다."
+            : "Auth 시크릿 전에는 위 역할 선택(mock)으로 메뉴·권한 차이만 미리 봅니다. 로그인 성공 시 DB 역할로 바뀝니다."}
         </p>
         {children}
       </div>
 
       <footer className="border-t border-line px-5 py-6 text-center text-xs text-fg-muted sm:px-8">
-        (주)에니플랜 · 멤버 허브 (미리보기)
+        (주)에니플랜 · 멤버 허브
+        {isAuth ? "" : " (미리보기)"}
       </footer>
     </div>
   );
 }
 
-export function HubShell({ children }: { children: ReactNode }) {
+type HubShellProps = {
+  children: ReactNode;
+  authRole?: HubRole | null;
+  email?: string | null;
+  displayName?: string | null;
+  signedIn?: boolean;
+};
+
+export function HubShell({
+  children,
+  authRole = null,
+  email = null,
+  displayName = null,
+  signedIn = false,
+}: HubShellProps) {
   return (
-    <HubRoleProvider>
+    <HubRoleProvider
+      authRole={authRole}
+      email={email}
+      displayName={displayName}
+      signedIn={signedIn}
+    >
       <HubChrome>{children}</HubChrome>
     </HubRoleProvider>
   );

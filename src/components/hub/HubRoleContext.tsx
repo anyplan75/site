@@ -15,9 +15,15 @@ import {
 
 const STORAGE_KEY = "anyplan-hub-role";
 
+export type HubAuthMode = "mock" | "authenticated";
+
 type HubRoleContextValue = {
   role: HubRole;
   setRole: (role: HubRole) => void;
+  /** mock: Auth 없음·개발용 전환 / authenticated: DB 역할 고정 */
+  mode: HubAuthMode;
+  email: string | null;
+  displayName: string | null;
 };
 
 const HubRoleContext = createContext<HubRoleContextValue | null>(null);
@@ -39,7 +45,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-function readRole(): HubRole {
+function readMockRole(): HubRole {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved && isHubRole(saved)) return saved;
@@ -49,24 +55,59 @@ function readRole(): HubRole {
   return "staff";
 }
 
-function getServerRole(): HubRole {
+function getServerMockRole(): HubRole {
   return "staff";
 }
 
-export function HubRoleProvider({ children }: { children: ReactNode }) {
-  const role = useSyncExternalStore(subscribe, readRole, getServerRole);
+type ProviderProps = {
+  children: ReactNode;
+  /** 로그인 성공 시 profiles.role — 있으면 mock 전환 대신 이 역할 사용 */
+  authRole?: HubRole | null;
+  email?: string | null;
+  displayName?: string | null;
+  signedIn?: boolean;
+};
 
-  const setRole = useCallback((next: HubRole) => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      /* ignore */
-    }
-    emit();
-  }, []);
+export function HubRoleProvider({
+  children,
+  authRole = null,
+  email = null,
+  displayName = null,
+  signedIn = false,
+}: ProviderProps) {
+  const mockRole = useSyncExternalStore(
+    subscribe,
+    readMockRole,
+    getServerMockRole,
+  );
+
+  // 로그인되면 mock 전환 숨김. 프로필 역할 없으면 사원
+  const role: HubRole = signedIn ? (authRole ?? "staff") : mockRole;
+  const effectiveMode: HubAuthMode = signedIn ? "authenticated" : "mock";
+
+  const setRole = useCallback(
+    (next: HubRole) => {
+      if (effectiveMode === "authenticated") return;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        /* ignore */
+      }
+      emit();
+    },
+    [effectiveMode],
+  );
 
   return (
-    <HubRoleContext.Provider value={{ role, setRole }}>
+    <HubRoleContext.Provider
+      value={{
+        role,
+        setRole,
+        mode: effectiveMode,
+        email,
+        displayName,
+      }}
+    >
       {children}
     </HubRoleContext.Provider>
   );
