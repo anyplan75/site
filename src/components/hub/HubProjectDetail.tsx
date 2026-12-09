@@ -19,6 +19,12 @@ import {
   HUB_PROJECT_STATUSES,
   type HubProjectStatus,
 } from "@/lib/hub/project-meta";
+import {
+  HubShareVisibility,
+  type PickerMember,
+  type PickerProject,
+  type ShareItemView,
+} from "@/components/hub/HubShareVisibility";
 
 export type ProjectDetailData = {
   id: string;
@@ -47,6 +53,10 @@ type HubProjectDetailProps = {
   project: ProjectDetailData;
   members: ProjectMemberRow[];
   assignable: AssignableMemberRow[];
+  shareItems?: ShareItemView[];
+  shareMembers?: PickerMember[];
+  shareProjects?: PickerProject[];
+  shareError?: string | null;
   loadError?: string | null;
 };
 
@@ -376,6 +386,10 @@ export function HubProjectDetail({
   project: initialProject,
   members: initialMembers,
   assignable,
+  shareItems = [],
+  shareMembers = [],
+  shareProjects = [],
+  shareError = null,
   loadError = null,
 }: HubProjectDetailProps) {
   const { role } = useHubRole();
@@ -465,6 +479,19 @@ export function HubProjectDetail({
           </p>
         </section>
       )}
+
+      <div className="border-t border-line pt-8">
+        <HubShareVisibility
+          mode={mode}
+          projectId={project.id}
+          items={shareItems}
+          members={shareMembers}
+          projects={shareProjects}
+          loadError={shareError}
+          title="이 프로젝트의 일정·업무"
+          description="공개 대상을 인원 또는 프로젝트 그룹으로 정합니다. 관리자·임원이 설정하고, 대상에 포함된 사람만 목록에서 봅니다."
+        />
+      </div>
     </div>
   );
 }

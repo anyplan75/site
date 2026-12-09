@@ -8,7 +8,7 @@
 --   · 목록/상세: 관리자·임원 = 전체 / 사원·파트너 = 본인 소속만
 --   · 한 멤버가 여러 프로젝트에 소속 가능 (중복 소속 OK)
 --
--- 후속(이 파일에 없음): 공개 범위·회의실·시뮬레이션
+-- 후속: 공개 범위는 supabase/visibility.sql / 회의실·시뮬레이션은 별도
 
 -- 관리자 또는 임원
 create or replace function public.is_hub_executive_or_admin()
