@@ -4,7 +4,9 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-bg px-5 py-10 sm:px-8">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <BrandMark />
+        <div className="self-start">
+          <BrandMark surface="dark" />
+        </div>
         <div className="text-sm text-fg-muted">
           <p>
             문의{" "}

@@ -25,7 +25,7 @@ export function Contact() {
         <div className="mt-10 flex flex-wrap items-center gap-4">
           <a
             href={`mailto:${CONTACT_EMAIL}`}
-            className="inline-flex items-center justify-center rounded-md bg-accent px-5 py-3 text-sm font-semibold text-[#121212] transition-transform hover:-translate-y-0.5"
+            className="inline-flex items-center justify-center rounded-md bg-accent px-5 py-3 text-sm font-semibold text-navy transition-transform hover:-translate-y-0.5"
           >
             {CONTACT_EMAIL}로 메일 보내기
           </a>
