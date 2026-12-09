@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { BrandMark } from "./BrandMark";
 
 export function Hero() {
@@ -7,18 +8,18 @@ export function Hero() {
       className="relative flex min-h-[100svh] items-end overflow-hidden"
       aria-labelledby="hero-heading"
     >
-      {/* 풀블리드 분위기: 네이비 무대 + 틸 조명 */}
-      <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_70%_-10%,#152238_0%,#070b14_58%)]" />
-      <div className="hero-beam pointer-events-none absolute -left-1/4 top-[-20%] h-[140%] w-[70%] bg-[linear-gradient(105deg,transparent_20%,rgba(4,198,153,0.16)_48%,transparent_72%)]" />
-      <div className="hero-glow pointer-events-none absolute right-[-10%] top-[10%] h-[50%] w-[50%] rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.26)_0%,transparent_70%)] blur-2xl" />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(7,11,20,0.92)_0%,rgba(7,11,20,0.35)_42%,rgba(7,11,20,0.2)_100%)]" />
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
-        }}
+      {/* 풀블리드 히어로: 야간 무대 LED */}
+      <Image
+        src="/promo/hero-stage.jpg"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover object-center"
       />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(7,11,20,0.94)_0%,rgba(7,11,20,0.55)_45%,rgba(7,11,20,0.35)_100%)]" />
+      <div className="hero-beam pointer-events-none absolute -left-1/4 top-[-20%] h-[140%] w-[70%] bg-[linear-gradient(105deg,transparent_20%,rgba(4,198,153,0.12)_48%,transparent_72%)]" />
+      <div className="hero-glow pointer-events-none absolute right-[-10%] top-[10%] h-[50%] w-[50%] rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.18)_0%,transparent_70%)] blur-2xl" />
 
       <div className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-16 pt-28 sm:px-8 sm:pb-24">
         <div className="animate-rise mb-8">
