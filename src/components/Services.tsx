@@ -38,11 +38,11 @@ const services = [
 
 const avExtras = [
   {
-    src: "/promo/service-av-console.jpg",
-    alt: "음향·조명 콘솔 운영",
+    src: "/promo/service-av-wing.jpg",
+    alt: "Behringer WING 디지털 믹서 콘솔",
     width: 1600,
     height: 1067,
-    label: "콘솔 운영",
+    label: "믹서 콘솔",
   },
   {
     src: "/promo/service-av-power.jpg",
@@ -101,7 +101,7 @@ export function Services() {
           ))}
         </ul>
 
-        {/* AV 렌탈 보조 시각: 콘솔·전원/셋업 */}
+        {/* AV 렌탈 보조 시각: WING 믹서·전원/셋업 */}
         <div className="mt-16 grid gap-4 sm:grid-cols-2">
           {avExtras.map((shot) => (
             <figure key={shot.src} className="relative">
