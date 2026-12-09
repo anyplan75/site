@@ -9,18 +9,13 @@ import {
   HUB_ROLES,
   type HubRole,
 } from "@/lib/hub/roles";
-import type { HubMember } from "@/lib/hub/members";
+import type { HubMemberRow } from "@/lib/hub/member-rows";
 import {
   updateHubMemberRoleAction,
   type UpdateRoleState,
 } from "@/app/hub/admin/actions";
 
-type MemberRow = {
-  id: string;
-  email: string | null;
-  displayName: string | null;
-  role: HubRole;
-};
+type MemberRow = HubMemberRow;
 
 type HubAdminProps = {
   mode: "mock" | "authenticated";
@@ -286,14 +281,4 @@ export function HubAdmin({
   }
 
   return <HubAdminMock initialMembers={initialMembers} />;
-}
-
-/** 서버에서 넘긴 HubMember → 클라이언트 row */
-export function hubMembersToRows(members: HubMember[]): MemberRow[] {
-  return members.map((m) => ({
-    id: m.id,
-    email: m.email,
-    displayName: m.displayName,
-    role: m.role,
-  }));
 }
