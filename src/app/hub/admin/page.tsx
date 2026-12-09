@@ -1,10 +1,8 @@
 import { Suspense } from "react";
 import { redirect, unstable_rethrow } from "next/navigation";
-import {
-  HubAdmin,
-  hubMembersToRows,
-} from "@/components/hub/HubAdmin";
+import { HubAdmin } from "@/components/hub/HubAdmin";
 import { HUB_MOCK_MEMBERS } from "@/lib/hub/data";
+import { hubMembersToRows } from "@/lib/hub/member-rows";
 import { listHubMembers } from "@/lib/hub/members";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
