@@ -26,6 +26,7 @@ async function HubShellWithAuth({ children }: { children: ReactNode }) {
       email={session.email}
       displayName={session.displayName}
       roleSource={session.roleSource}
+      roleReadError={session.roleReadError}
     >
       {children}
     </HubShell>

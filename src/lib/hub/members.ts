@@ -1,7 +1,24 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  createAuthedSupabaseClient,
+  createServerSupabaseClient,
+} from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { HUB_ROLES, type HubRole } from "@/lib/hub/roles";
+
+/** 쿠키 세션에서 액세스 토큰을 꺼내 Bearer 클라이언트를 만듭니다. */
+async function createBearerClient() {
+  const cookieClient = await createServerSupabaseClient();
+  const { data, error } = await cookieClient.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) {
+    throw new Error(
+      error?.message ||
+        "로그인 세션 토큰이 없습니다. 다시 로그인해 주세요.",
+    );
+  }
+  return createAuthedSupabaseClient(token);
+}
 
 export type HubMember = {
   id: string;
@@ -50,7 +67,7 @@ export async function listHubMembers(): Promise<{
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = await createBearerClient();
     const { data, error } = await supabase
       .from("profiles")
       .select("id, email, display_name, role, updated_at")
@@ -113,7 +130,7 @@ export async function updateMemberRole(
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = await createBearerClient();
     const { data, error } = await supabase
       .from("profiles")
       .update({ role: nextRole })
