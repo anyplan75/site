@@ -206,10 +206,11 @@ export async function getHubProject(projectId: string): Promise<{
       };
     }
 
+    // profile_id·assigned_by 둘 다 profiles FK라 embed 시 관계를 명시해야 함
     const { data: memberRows, error: memberError } = await supabase
       .from("hub_project_members")
       .select(
-        "profile_id, assigned_at, profiles(id, email, display_name, role)",
+        "profile_id, assigned_at, profiles!hub_project_members_profile_id_fkey(id, email, display_name, role)",
       )
       .eq("project_id", projectId)
       .order("assigned_at", { ascending: true });
