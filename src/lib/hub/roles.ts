@@ -20,7 +20,7 @@ export const HUB_ROLE_LABEL: Record<HubRole, string> = {
   admin: "관리자",
   executive: "임원",
   staff: "사원",
-  partner: "업무협조",
+  partner: "파트너",
 };
 
 export type HubSection = "home" | "notices" | "docs" | "schedule" | "admin";

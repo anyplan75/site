@@ -177,7 +177,7 @@ function HubAdminPanel({
           멤버·역할 관리
         </h1>
         <p className="max-w-xl text-base leading-relaxed text-fg-muted">
-          멤버 목록에서 역할을 바꿉니다. 관리자 / 임원 / 사원 / 업무협조.
+          멤버 목록에서 역할을 바꿉니다. 관리자 / 임원 / 사원 / 파트너.
         </p>
         {mode === "mock" ? (
           <p className="max-w-xl text-sm leading-relaxed text-fg-muted">

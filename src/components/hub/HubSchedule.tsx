@@ -33,7 +33,7 @@ export function HubSchedule() {
         ) : null}
         {role === "partner" ? (
           <p className="text-sm text-fg-muted">
-            업무협조용으로 공유된 일정만 표시됩니다.
+            파트너용으로 공유된 일정만 표시됩니다.
           </p>
         ) : null}
       </header>
