@@ -36,7 +36,7 @@ npm run dev
 ## Phase 1 범위
 
 - 공개 랜딩: 브랜드 히어로, 서비스 소개, 미디어·영상 자리, 문의(CTA)
-- 로고는 플레이스홀더 브랜드 마크 (`src/components/BrandMark.tsx`) — 완성본 오면 교체
+- 로고: `public/brand/anyplan-logo-{light,dark}.png` + `BrandMark` (파비콘 `src/app/favicon.ico`)
 - 멤버 허브·AI·역할 권한은 **포함하지 않음** (Phase 2/3)
 
 문의 메일: **anyplan@me.com**
