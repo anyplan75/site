@@ -263,3 +263,68 @@ export const HUB_MOCK_SHARE_ITEMS: HubMockShareItem[] = [
     audienceProjectIds: [],
   },
 ];
+
+/** mock 회의실 */
+export type HubMockRoom = {
+  id: string;
+  projectId: string;
+  title: string;
+  summary: string;
+  noteCount: number;
+  updatedAt: string;
+};
+
+export const HUB_MOCK_ROOMS: HubMockRoom[] = [
+  {
+    id: "mock-room-cue",
+    projectId: "mock-proj-yearend",
+    title: "무대 큐시트 조율",
+    summary: "리허설 전 큐·전환 타이밍 정리.",
+    noteCount: 2,
+    updatedAt: "2026-12-09T18:00:00+09:00",
+  },
+  {
+    id: "mock-room-edit",
+    projectId: "mock-proj-brand",
+    title: "편집 피드백",
+    summary: "1차 컷 의견 모음.",
+    noteCount: 1,
+    updatedAt: "2026-12-08T11:20:00+09:00",
+  },
+];
+
+export type HubMockNote = {
+  id: string;
+  roomId: string;
+  body: string;
+  isDecision: boolean;
+  authorName: string;
+  createdAt: string;
+};
+
+export const HUB_MOCK_NOTES: HubMockNote[] = [
+  {
+    id: "mock-note-1",
+    roomId: "mock-room-cue",
+    body: "오프닝 LED 페이드는 8초로 맞추기로 했습니다.",
+    isDecision: true,
+    authorName: "김임원",
+    createdAt: "2026-12-09T17:30:00+09:00",
+  },
+  {
+    id: "mock-note-2",
+    roomId: "mock-room-cue",
+    body: "파트너 조명 팀 입장 시간은 리허설 30분 전으로 안내하겠습니다.",
+    isDecision: false,
+    authorName: "이사원",
+    createdAt: "2026-12-09T17:45:00+09:00",
+  },
+  {
+    id: "mock-note-3",
+    roomId: "mock-room-edit",
+    body: "자막 톤은 더 짧게, BGM은 후보 2번으로.",
+    isDecision: true,
+    authorName: "박현장",
+    createdAt: "2026-12-08T11:15:00+09:00",
+  },
+];
