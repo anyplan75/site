@@ -2,6 +2,17 @@ import Image from "next/image";
 
 const services = [
   {
+    id: "planning",
+    title: "행사 기획",
+    body: "행사 콘셉트와 흐름을 설계합니다. 목표·메시지·운영 동선을 정리해 영상·사진·현장 기술과 한 방향으로 맞춥니다.",
+    image: {
+      src: "/promo/hero-stage.jpg",
+      alt: "야간 무대 LED 행사 현장",
+      width: 1600,
+      height: 1067,
+    },
+  },
+  {
     id: "video",
     title: "기획·홍보 영상",
     body: "브랜드와 행사의 메시지를 영상으로 정리합니다. 콘셉트부터 촬영·편집까지 흐름을 맞춰 드립니다.",
@@ -71,11 +82,11 @@ export function Services() {
           필요한 것만 명확하게
         </h2>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-fg-muted">
-          Anyplan은 영상·사진·현장 기술을 따로따로가 아니라, 행사와 홍보 목표에
+          에니플랜은 영상·사진·현장 기술을 따로따로가 아니라, 행사와 홍보 목표에
           맞춰 함께 설계합니다.
         </p>
 
-        <ul className="mt-14 grid gap-12 md:grid-cols-3 md:gap-8">
+        <ul className="mt-14 grid gap-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {services.map((service, index) => (
             <li key={service.id} className="relative">
               <div className="relative mb-5 aspect-[3/2] overflow-hidden">
@@ -84,7 +95,7 @@ export function Services() {
                   alt={service.image.alt}
                   width={service.image.width}
                   height={service.image.height}
-                  sizes="(max-width: 768px) 100vw, 33vw"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   className="h-full w-full object-cover transition-transform duration-700 ease-out hover:scale-[1.03]"
                 />
               </div>
