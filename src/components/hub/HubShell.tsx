@@ -1,0 +1,131 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { BrandMark } from "@/components/BrandMark";
+import {
+  HubRoleProvider,
+  useHubRole,
+  HUB_ROLES,
+  HUB_ROLE_LABEL,
+} from "@/components/hub/HubRoleContext";
+import {
+  HUB_ROLE_SECTIONS,
+  canManageContent,
+  roleBlurb,
+  type HubSection,
+} from "@/lib/hub/roles";
+
+const NAV: { section: HubSection; href: string; label: string }[] = [
+  { section: "home", href: "/hub", label: "홈" },
+  { section: "notices", href: "/hub/notices", label: "공지" },
+  { section: "docs", href: "/hub/docs", label: "문서" },
+  { section: "schedule", href: "/hub/schedule", label: "일정" },
+];
+
+function HubChrome({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { role, setRole } = useHubRole();
+  const allowed = new Set(HUB_ROLE_SECTIONS[role]);
+
+  const navItems = NAV.filter((item) => allowed.has(item.section));
+
+  return (
+    <div className="flex min-h-full flex-1 flex-col bg-bg text-fg">
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-5 py-5 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Link href="/hub" className="transition-opacity hover:opacity-80">
+                <BrandMark surface="dark" />
+              </Link>
+              <span className="hidden text-sm text-fg-muted sm:inline">
+                멤버 허브
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-sm">
+              <Link
+                href="/"
+                className="text-fg-muted transition-colors hover:text-fg"
+              >
+                공개 사이트
+              </Link>
+              <label className="flex items-center gap-2 text-fg-muted">
+                <span className="sr-only">역할 전환</span>
+                <select
+                  className="rounded-md border border-line bg-bg-elevated px-2.5 py-1.5 text-sm text-fg outline-none focus:border-accent"
+                  value={role}
+                  onChange={(e) =>
+                    setRole(e.target.value as (typeof HUB_ROLES)[number])
+                  }
+                  aria-label="미리보기 역할"
+                >
+                  {HUB_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {HUB_ROLE_LABEL[r]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <nav
+            className="flex flex-wrap gap-1 border-t border-line pt-3"
+            aria-label="허브 메뉴"
+          >
+            {navItems.map((item) => {
+              const active =
+                item.href === "/hub"
+                  ? pathname === "/hub"
+                  : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                    active
+                      ? "bg-accent-soft text-accent"
+                      : "text-fg-muted hover:text-fg"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-5xl flex-1 px-5 py-8 sm:px-8">
+        <p className="mb-6 max-w-2xl text-sm leading-relaxed text-fg-muted">
+          {roleBlurb(role)}
+          {canManageContent(role) ? (
+            <>
+              {" "}
+              <span className="text-accent">쓰기·관리 안내가 함께 표시됩니다.</span>
+            </>
+          ) : null}
+        </p>
+        <p className="mb-8 text-xs text-fg-muted">
+          로그인·계정 연동 전입니다. 위 역할 선택으로 메뉴·권한 차이만 미리
+          봅니다.
+        </p>
+        {children}
+      </div>
+
+      <footer className="border-t border-line px-5 py-6 text-center text-xs text-fg-muted sm:px-8">
+        (주)에니플랜 · 멤버 허브 (미리보기)
+      </footer>
+    </div>
+  );
+}
+
+export function HubShell({ children }: { children: ReactNode }) {
+  return (
+    <HubRoleProvider>
+      <HubChrome>{children}</HubChrome>
+    </HubRoleProvider>
+  );
+}

@@ -21,6 +21,7 @@
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
   --color-navy: var(--navy);
   --color-cool: var(--cool);
   --color-line: var(--line);
