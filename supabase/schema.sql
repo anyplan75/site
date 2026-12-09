@@ -99,25 +99,39 @@ create trigger profiles_protect_role
   before update on public.profiles
   for each row execute function public.protect_profile_role();
 
--- 신규 가입 시 프로필 자동 생성 (기본 사원)
+-- 신규 가입·초대 시 프로필 자동 생성
+-- raw_user_meta_data.hub_role 이 있으면면 그 역할, 없으면 사원(staff)
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  meta_role text := coalesce(new.raw_user_meta_data->>'hub_role', '');
+  initial_role public.hub_role := 'staff';
 begin
+  if meta_role in ('admin', 'executive', 'staff', 'partner') then
+    initial_role := meta_role::public.hub_role;
+  end if;
+
   insert into public.profiles (id, email, display_name, role)
   values (
     new.id,
     new.email,
-    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)),
-    'staff'
+    coalesce(
+      new.raw_user_meta_data->>'display_name',
+      split_part(coalesce(new.email, ''), '@', 1)
+    ),
+    initial_role
   )
   on conflict (id) do nothing;
   return new;
 end;
 $$;
+
+comment on function public.handle_new_user() is
+  '[에니플랜]_신규유저프로필 — Auth 가입 시 profiles 생성, hub_role 메타 있으면 역할 반영';
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -185,4 +199,5 @@ comment on function public.my_hub_profile() is '[에니플랜]_내허브프로�
 -- 기존 DB에 schema.sql 초기본만 적용한 경우: supabase/admin-rls.sql 을 추가로 Run
 -- 배너 42501/0A000 핫픽스만: supabase/my-hub-profile.sql
 -- 역할 미반영 확인: supabase/verify-admin-role.sql
--- 초대 API용 SUPABASE_SERVICE_ROLE_KEY 는 선택 사항(역할 변경에는 불필요)
+-- 초대 메타 역할 반영만: supabase/invite-handle-new-user.sql
+-- 멤버 초대(Auth Admin)에는 SUPABASE_SERVICE_ROLE_KEY 필요(역할 변경 RLS에는 불필요, env만)
