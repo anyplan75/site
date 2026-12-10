@@ -40,3 +40,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Capacitor / iOS 빌드 산출물
+/build/
+/EXE/
+ios/App/Pods/
+ios/App/App/public/
+*.xcuserstate
+**/xcuserdata/
+DerivedData/
