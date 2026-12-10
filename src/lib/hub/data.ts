@@ -454,3 +454,80 @@ export const HUB_MOCK_SIM_PLACEMENTS = [
     qty: 6,
   },
 ];
+
+/** mock 모드 메시지 대화 목록 */
+export type HubMockChannel = {
+  id: string;
+  kind: "dm" | "group";
+  title: string;
+  updatedAt: string;
+  preview: string | null;
+  peerLabel: string;
+  memberCount: number;
+  memberIds: string[];
+};
+
+export const HUB_MOCK_CHANNELS: HubMockChannel[] = [
+  {
+    id: "mock-ch-dm-1",
+    kind: "dm",
+    title: "",
+    updatedAt: "2026-12-10T04:20:00.000Z",
+    preview: "내일 현장 리허설 시간 확인했어요.",
+    peerLabel: "이사원",
+    memberCount: 2,
+    memberIds: ["mock-admin", "mock-staff-1"],
+  },
+  {
+    id: "mock-ch-group-1",
+    kind: "group",
+    title: "주말 행사 현장",
+    updatedAt: "2026-12-10T02:05:00.000Z",
+    preview: "LED 패널 추가 반입 가능합니다.",
+    peerLabel: "주말 행사 현장",
+    memberCount: 3,
+    memberIds: ["mock-admin", "mock-staff-2", "mock-partner"],
+  },
+];
+
+export const HUB_MOCK_MESSAGES: {
+  id: string;
+  channelId: string;
+  body: string;
+  createdBy: string;
+  authorName: string;
+  createdAt: string;
+}[] = [
+  {
+    id: "mock-msg-1",
+    channelId: "mock-ch-dm-1",
+    body: "내일 현장 리허설 몇 시인가요?",
+    createdBy: "mock-admin",
+    authorName: "에니플랜 관리",
+    createdAt: "2026-12-10T04:10:00.000Z",
+  },
+  {
+    id: "mock-msg-2",
+    channelId: "mock-ch-dm-1",
+    body: "내일 현장 리허설 시간 확인했어요.",
+    createdBy: "mock-staff-1",
+    authorName: "이사원",
+    createdAt: "2026-12-10T04:20:00.000Z",
+  },
+  {
+    id: "mock-msg-3",
+    channelId: "mock-ch-group-1",
+    body: "음향·조명 체크리스트 공유합니다.",
+    createdBy: "mock-staff-2",
+    authorName: "박현장",
+    createdAt: "2026-12-10T01:40:00.000Z",
+  },
+  {
+    id: "mock-msg-4",
+    channelId: "mock-ch-group-1",
+    body: "LED 패널 추가 반입 가능합니다.",
+    createdBy: "mock-partner",
+    authorName: "협력 담당",
+    createdAt: "2026-12-10T02:05:00.000Z",
+  },
+];

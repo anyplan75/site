@@ -90,9 +90,16 @@ export function HubHome({
           안녕하세요, {HUB_ROLE_LABEL[role]}님
         </h1>
         <p className="max-w-xl text-base leading-relaxed text-fg-muted">
-          오늘 확인할 공지와 일정, 자주 쓰는 문서를 한곳에 모아 두었습니다.
+          오늘 확인할 공지·일정·문서와 멤버 메시지를 한곳에 모아 두었습니다.
         </p>
         <p className="text-sm text-fg-muted">
+          <Link
+            href="/hub/messages"
+            className="text-accent transition-opacity hover:opacity-80"
+          >
+            메시지
+          </Link>
+          에서 멤버와 바로 대화하고,{" "}
           <Link
             href="/hub/projects"
             className="text-accent transition-opacity hover:opacity-80"

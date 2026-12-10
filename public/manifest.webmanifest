@@ -1,0 +1,25 @@
+{
+  "name": "에니플랜 멤버 허브",
+  "short_name": "에니플랜 허브",
+  "description": "에니플랜 멤버용 공지·문서·일정·메시지 허브",
+  "start_url": "/hub/messages",
+  "scope": "/hub",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "lang": "ko-KR",
+  "icons": [
+    {
+      "src": "/brand/anyplan-mark-dark.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/anyplan-mark-dark.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

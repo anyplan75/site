@@ -1263,3 +1263,4 @@ on conflict (catalog_id, accessory_name) do update set
   qty_per_unit = excluded.qty_per_unit;
 
 -- 시뮬 SQL: supabase/sim.sql
+-- 메시지(DM·그룹) SQL: supabase/messages.sql
