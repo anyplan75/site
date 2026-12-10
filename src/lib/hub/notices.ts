@@ -105,7 +105,7 @@ export async function listHubNotices(): Promise<{
           error.message.includes("schema cache") ||
           error.code === "42P01" ||
           error.message.includes("does not exist")
-            ? "공지 테이블이 없습니다. supabase/notices.sql 을 SQL Editor에서 실행해 주세요."
+            ? "공지 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용해 주세요."
             : error.message.includes("policy") || error.code === "42501"
               ? "공지를 읽을 권한이 없습니다. 역할과 notices RLS를 확인해 주세요."
               : `공지를 불러오지 못했습니다: ${error.message}`,
@@ -173,7 +173,7 @@ export async function getHubNotice(id: string): Promise<{
           error.message.includes("schema cache") ||
           error.code === "42P01" ||
           error.message.includes("does not exist")
-            ? "공지 테이블이 없습니다. supabase/notices.sql 을 SQL Editor에서 실행해 주세요."
+            ? "공지 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용해 주세요."
             : `공지를 불러오지 못했습니다: ${error.message}`,
       };
     }
@@ -281,7 +281,7 @@ export async function createHubNotice(input: NoticeInput): Promise<{
           error.message.includes("schema cache") ||
           error.code === "42P01" ||
           error.message.includes("does not exist")
-            ? "공지 테이블이 없습니다. supabase/notices.sql 을 SQL Editor에서 실행해 주세요."
+            ? "공지 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용해 주세요."
             : error.code === "42501" || error.message.includes("policy")
               ? "공지 작성이 거부되었습니다. 관리자 역할과 notices RLS를 확인해 주세요."
               : `공지 작성 실패: ${error.message}`,
@@ -343,7 +343,7 @@ export async function updateHubNotice(
           error.message.includes("schema cache") ||
           error.code === "42P01" ||
           error.message.includes("does not exist")
-            ? "공지 테이블이 없습니다. supabase/notices.sql 을 SQL Editor에서 실행해 주세요."
+            ? "공지 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용해 주세요."
             : error.code === "42501" || error.message.includes("policy")
               ? "공지 수정이 거부되었습니다. 관리자 역할과 notices RLS를 확인해 주세요."
               : `공지 수정 실패: ${error.message}`,

@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:push": "bash scripts/supabase-db-push.sh",
+    "db:push:dry": "bash scripts/supabase-db-push.sh --dry-run",
+    "db:safety": "bash scripts/check-migration-safety.sh"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

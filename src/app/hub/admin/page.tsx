@@ -5,6 +5,7 @@ import { HUB_MOCK_MEMBERS } from "@/lib/hub/data";
 import { hubMembersToRows } from "@/lib/hub/member-rows";
 import { listHubMembers } from "@/lib/hub/members";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import type { HubMemberRow } from "@/lib/hub/member-rows";
 
 /**
  * Cache Components: 세션·멤버 조회는 페이지 top-level await 금지.
@@ -29,7 +30,16 @@ export default function HubAdminPage() {
   );
 }
 
+type AdminViewProps = {
+  mode: "authenticated" | "mock";
+  serverAllowed?: boolean;
+  initialMembers: HubMemberRow[];
+  loadError?: string | null;
+};
+
 async function HubAdminContent() {
+  let view: AdminViewProps;
+
   try {
     const session = await getHubAuthSession();
 
@@ -40,28 +50,24 @@ async function HubAdminContent() {
       }
 
       const { members, error } = await listHubMembers();
-      return (
-        <HubAdmin
-          mode="authenticated"
-          serverAllowed
-          initialMembers={hubMembersToRows(members)}
-          loadError={error ?? null}
-        />
-      );
-    }
-
-    // mock / Auth 미설정: 클라이언트에서 mock 역할=관리자일 때만 UI 표시
-    return (
-      <HubAdmin
-        mode="mock"
-        initialMembers={HUB_MOCK_MEMBERS.map((m) => ({
+      view = {
+        mode: "authenticated",
+        serverAllowed: true,
+        initialMembers: hubMembersToRows(members),
+        loadError: error ?? null,
+      };
+    } else {
+      // mock / Auth 미설정: 클라이언트에서 mock 역할=관리자일 때만 UI 표시
+      view = {
+        mode: "mock",
+        initialMembers: HUB_MOCK_MEMBERS.map((m) => ({
           id: m.id,
           email: m.email,
           displayName: m.displayName,
           role: m.role,
-        }))}
-      />
-    );
+        })),
+      };
+    }
   } catch (err) {
     // redirect·notFound·prerender postpone 등은 다시 던짐
     unstable_rethrow(err);
@@ -69,13 +75,20 @@ async function HubAdminContent() {
     const message =
       err instanceof Error ? err.message : "알 수 없는 서버 오류";
 
-    return (
-      <HubAdmin
-        mode="authenticated"
-        serverAllowed
-        initialMembers={[]}
-        loadError={`관리 화면을 불러오지 못했습니다: ${message}`}
-      />
-    );
+    view = {
+      mode: "authenticated",
+      serverAllowed: true,
+      initialMembers: [],
+      loadError: `관리 화면을 불러오지 못했습니다: ${message}`,
+    };
   }
+
+  return (
+    <HubAdmin
+      mode={view.mode}
+      serverAllowed={view.serverAllowed}
+      initialMembers={view.initialMembers}
+      loadError={view.loadError}
+    />
+  );
 }

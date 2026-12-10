@@ -32,7 +32,7 @@ export {
 } from "@/lib/hub/document-shared";
 
 const SQL_HINT =
-  "supabase/docs-schedule.sql 을 Supabase SQL Editor에서 실행했는지 확인해 주세요.";
+  "문서 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용했는지 확인해 주세요.";
 
 async function createBearerClient() {
   const cookieClient = await createServerSupabaseClient();

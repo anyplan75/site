@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 에니플랜 멤버 허브 — DM·그룹 메시지
 -- 전제: profiles / hub_role / is_hub_admin() (schema.sql 또는 admin-rls.sql)
 -- 준님: SQL Editor에서 Run. SERVICE_ROLE 불필요.

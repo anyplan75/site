@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 에니플랜 멤버 허브 — 관리자 역할 조회·변경용 RLS 확장
 -- 이미 schema.sql 을 실행한 프로젝트에만 이 파일을 추가로 실행하세요.
 -- (신규면 schema.sql 최신본만 실행하면 됩니다.)

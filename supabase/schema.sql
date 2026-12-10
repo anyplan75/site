@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 에니플랜 멤버 허브 — 역할·프로필 스키마 (Supabase SQL Editor에서 실행)
 -- 프로젝트명 접두: [에니플랜]_ 개념으로 profiles / hub_role 사용
 

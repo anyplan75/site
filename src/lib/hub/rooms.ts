@@ -44,7 +44,7 @@ export type HubRoomNote = {
 };
 
 const SQL_HINT =
-  "supabase/rooms.sql 을 Supabase SQL Editor에서 실행했는지 확인해 주세요. (projects.sql 선행)";
+  "회의실 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용했는지 확인해 주세요.";
 
 /**
  * 프로젝트 회의실 목록.

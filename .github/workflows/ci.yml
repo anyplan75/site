@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Migration safety check
+        run: bash scripts/check-migration-safety.sh
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+        env:
+          # 빌드만 검증 — 실제 시크릿 불필요. 공개 키 placeholder.
+          NEXT_PUBLIC_SUPABASE_URL: https://nqmbkdxjhnsccdqowwbj.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder-for-ci-build
+          NEXT_PUBLIC_SITE_URL: https://anyplan.me
