@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   deleteMessageAction,
+  markChannelReadAction,
   sendMessageAction,
   type MessageActionState,
 } from "@/app/hub/messages/actions";
@@ -100,7 +101,9 @@ export function HubMessageThread({
           () => {
             if (cancelled) return;
             startTransition(() => {
-              router.refresh();
+              void markChannelReadAction(channel.id).finally(() => {
+                router.refresh();
+              });
             });
           },
         )

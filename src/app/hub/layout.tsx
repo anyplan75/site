@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { HubShell } from "@/components/hub/HubShell";
+import { countMyUnreadMessages } from "@/lib/hub/messages";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
 export const metadata: Metadata = {
@@ -27,6 +28,12 @@ async function HubShellWithAuth({ children }: { children: ReactNode }) {
     redirect("/login?next=/hub");
   }
 
+  let unreadMessages = 0;
+  if (session.signedIn) {
+    const { total } = await countMyUnreadMessages();
+    unreadMessages = total;
+  }
+
   return (
     <HubShell
       signedIn={session.signedIn}
@@ -36,6 +43,7 @@ async function HubShellWithAuth({ children }: { children: ReactNode }) {
       displayName={session.displayName}
       roleSource={session.roleSource}
       roleReadError={session.roleReadError}
+      unreadMessages={unreadMessages}
     >
       {children}
     </HubShell>
