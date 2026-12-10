@@ -13,7 +13,8 @@ npm run db:push
 npm run db:push:dry
 ```
 
-전제: 환경에 `SUPABASE_ACCESS_TOKEN` 이 있어야 합니다(아래 시크릿).
+전제: 환경에 `SUPABASE_DB_PASSWORD` 가 있어야 합니다(아래 시크릿).  
+`SUPABASE_ACCESS_TOKEN` 도 함께 두는 것을 권장합니다.
 
 ## 폴더 역할
 
@@ -35,12 +36,18 @@ npm run db:push
 
 | 이름 | 어디에 | 용도 |
 |------|--------|------|
-| `SUPABASE_ACCESS_TOKEN` | GitHub Actions Secrets, Cursor Cloud Agents Secrets | CLI `link` / `db push` |
-| `SUPABASE_DB_PASSWORD` | 동일 (권장) | CI에서 토큰 임시롤 실패 시 DB 비밀번호 폴백 |
+| `SUPABASE_DB_PASSWORD` | GitHub Actions Secrets, Cursor Cloud Agents Secrets | **CI 필수.** `db push --remote` 가 DB에 접속할 때 사용 |
+| `SUPABASE_ACCESS_TOKEN` | 동일 (권장) | Management API. 스코프 토큰이면 `link`에 `project_admin_read` 필요 → **이 레포 스크립트는 link를 쓰지 않음** |
 | `SUPABASE_PROJECT_ID` | 선택 | 기본 `nqmbkdxjhnsccdqowwbj`. 다른 프로젝트에 쓸 때만 |
 
 앱 런타임(Vercel / `bind-app-secrets`)용 기존 키(`SUPABASE_URL`, `PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` 등)와 **별개**입니다.  
 `SUPABASE_ACCESS_TOKEN` / DB 비밀번호는 **웹 앱에 bind 하지 마세요.**
+
+### 실패 run #2 교훈 (`project_admin_read`)
+
+스코프 Access Token으로 `supabase link` 하면 `project_admin_read` 가 없을 때 바로 실패합니다.  
+워크플로는 **link 없이** `db push --remote=<project-ref> --password=…` (실패 시 직접 DB URL)로 적용합니다.  
+그래서 GitHub Secret **`SUPABASE_DB_PASSWORD`** 가 있어야 Action이 초록이 됩니다.
 
 ## GitHub Action
 
@@ -51,9 +58,11 @@ npm run db:push
 
 ## 준님이 대시보드에서만 할 일
 
-1. [Access Tokens](https://supabase.com/dashboard/account/tokens)에서 토큰 발급  
-2. GitHub → repo Settings → Secrets and variables → Actions  
-   - `SUPABASE_ACCESS_TOKEN`  
-   - (권장) `SUPABASE_DB_PASSWORD`  
-3. (선택) Cursor → Cloud Agents Secrets에도 같은 이름 등록 → 에이전트가 `npm run db:push` 가능  
-4. **값을 채팅에 붙여 넣지 말 것**
+1. [Database Settings](https://supabase.com/dashboard/project/nqmbkdxjhnsccdqowwbj/settings/database)에서 DB 비밀번호 확인(모르면 Reset)  
+2. (권장) [Access Tokens](https://supabase.com/dashboard/account/tokens)에서 토큰 발급  
+3. GitHub → repo Settings → Secrets and variables → Actions  
+   - **`SUPABASE_DB_PASSWORD`** (필수)  
+   - `SUPABASE_ACCESS_TOKEN` (권장)  
+4. (선택) Cursor → Cloud Agents Secrets에도 같은 이름 등록 → 에이전트가 `npm run db:push` 가능  
+5. Actions 탭에서 **Supabase DB Push** 수동 실행  
+6. **값을 채팅에 붙여 넣지 말 것**

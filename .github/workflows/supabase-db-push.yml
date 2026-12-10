@@ -2,6 +2,8 @@ name: Supabase DB Push
 
 # main 머지 시 또는 수동(workflow_dispatch)으로 대기 중 마이그레이션만 적용.
 # db reset / 파괴적 DDL 자동 적용 없음. 안전 검사 실패 시 중단.
+# link 를 쓰지 않고 SUPABASE_DB_PASSWORD 로 db push --remote 합니다
+# (스코프 토큰의 project_admin_read 누락으로 link 가 실패하는 경우 대비).
 
 on:
   push:
@@ -34,8 +36,15 @@ jobs:
 
       - name: Require secrets
         run: |
+          missing=0
+          if [ -z "${SUPABASE_DB_PASSWORD}" ]; then
+            echo "::error::GitHub Secret SUPABASE_DB_PASSWORD 가 없습니다. Project Settings → Database 비밀번호를 Actions Secrets에 이름만 맞춰 등록하세요(채팅 붙여넣기 금지)."
+            missing=1
+          fi
           if [ -z "${SUPABASE_ACCESS_TOKEN}" ]; then
-            echo "::error::GitHub Secret SUPABASE_ACCESS_TOKEN 이 없습니다. 대시보드에서 토큰만 등록하면 됩니다(채팅 붙여넣기 금지)."
+            echo "::warning::SUPABASE_ACCESS_TOKEN 이 없습니다. 비밀번호 URL 경로면 push 는 가능하지만, 토큰도 함께 등록하는 것을 권장합니다."
+          fi
+          if [ "${missing}" -ne 0 ]; then
             exit 1
           fi
           # 프로젝트 ref는 시크릿 없이도 동작(공개 ref). 시크릿이 있으면 우선.
@@ -47,5 +56,5 @@ jobs:
       - name: Safety check (destructive DDL 차단)
         run: bash scripts/check-migration-safety.sh
 
-      - name: Link + db push
+      - name: db push (no link)
         run: bash scripts/supabase-db-push.sh
