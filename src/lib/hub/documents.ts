@@ -6,6 +6,11 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import {
+  createHubDocSignedUrl,
+  removeHubDocFile,
+  uploadHubDocFile,
+} from "@/lib/hub/doc-storage";
+import {
   isDocumentSourceType,
   isHubVisibility,
   type DocumentInput,
@@ -34,6 +39,25 @@ export {
 const SQL_HINT =
   "문서 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용했는지 확인해 주세요.";
 
+const DOC_SELECT =
+  "id, title, summary, category, visibility, source_type, url, storage_path, file_name, mime_type, byte_size, updated_at, created_at";
+
+type DocRow = {
+  id: string;
+  title: string;
+  summary: string | null;
+  category: string | null;
+  visibility: string;
+  source_type: string;
+  url: string | null;
+  storage_path: string | null;
+  file_name: string | null;
+  mime_type: string | null;
+  byte_size: number | null;
+  updated_at: string;
+  created_at: string;
+};
+
 async function createBearerClient() {
   const cookieClient = await createServerSupabaseClient();
   const { data, error } = await cookieClient.auth.getSession();
@@ -58,19 +82,14 @@ function toDateLabel(iso: string): string {
   }).format(d);
 }
 
-function mapRow(row: {
-  id: string;
-  title: string;
-  summary: string | null;
-  category: string | null;
-  visibility: string;
-  source_type: string;
-  url: string | null;
-  updated_at: string;
-  created_at: string;
-}): HubDocumentRecord | null {
+function mapRow(
+  row: DocRow,
+  openUrl: string,
+): HubDocumentRecord | null {
   if (!isHubVisibility(row.visibility)) return null;
   if (!isDocumentSourceType(row.source_type)) return null;
+  const url = row.url ?? "";
+  const storagePath = row.storage_path ?? "";
   return {
     id: row.id,
     title: row.title,
@@ -78,7 +97,12 @@ function mapRow(row: {
     category: row.category ?? "일반",
     visibility: row.visibility,
     sourceType: row.source_type,
-    url: row.url ?? "",
+    url,
+    storagePath,
+    fileName: row.file_name ?? "",
+    mimeType: row.mime_type ?? "",
+    byteSize: row.byte_size ?? null,
+    openUrl: openUrl || url,
     updated: toDateLabel(row.updated_at),
     updatedAt: row.updated_at,
     createdAt: row.created_at,
@@ -90,6 +114,16 @@ function tableMissing(error: { message: string; code?: string }) {
     error.message.includes("schema cache") ||
     error.code === "42P01" ||
     error.message.includes("does not exist")
+  );
+}
+
+function storageColumnMissing(error: { message: string; code?: string }) {
+  return (
+    error.message.includes("storage_path") ||
+    error.message.includes("file_name") ||
+    error.message.includes("mime_type") ||
+    error.message.includes("byte_size") ||
+    error.code === "PGRST204"
   );
 }
 
@@ -114,9 +148,7 @@ export async function listHubDocuments(): Promise<{
     const supabase = await createBearerClient();
     const { data, error } = await supabase
       .from("hub_documents")
-      .select(
-        "id, title, summary, category, visibility, source_type, url, updated_at, created_at",
-      )
+      .select(DOC_SELECT)
       .order("updated_at", { ascending: false });
 
     if (error) {
@@ -124,28 +156,16 @@ export async function listHubDocuments(): Promise<{
         documents: [],
         error: tableMissing(error)
           ? `문서 테이블이 없습니다. ${SQL_HINT}`
-          : error.code === "42501" || error.message.includes("policy")
-            ? "문서를 읽을 권한이 없습니다. 역할과 hub_documents RLS를 확인해 주세요."
-            : `문서를 불러오지 못했습니다: ${error.message}`,
+          : storageColumnMissing(error)
+            ? `문서 Storage 컬럼이 없습니다. ${SQL_HINT}`
+            : error.code === "42501" || error.message.includes("policy")
+              ? "문서를 읽을 권한이 없습니다. 역할과 hub_documents RLS를 확인해 주세요."
+              : `문서를 불러오지 못했습니다: ${error.message}`,
       };
     }
 
     const documents = (data ?? [])
-      .map((row) =>
-        mapRow(
-          row as {
-            id: string;
-            title: string;
-            summary: string | null;
-            category: string | null;
-            visibility: string;
-            source_type: string;
-            url: string | null;
-            updated_at: string;
-            created_at: string;
-          },
-        ),
-      )
+      .map((row) => mapRow(row as DocRow, (row as DocRow).url ?? ""))
       .filter((d): d is HubDocumentRecord => d !== null);
 
     return { documents };
@@ -177,9 +197,7 @@ export async function getHubDocument(id: string): Promise<{
     const supabase = await createBearerClient();
     const { data, error } = await supabase
       .from("hub_documents")
-      .select(
-        "id, title, summary, category, visibility, source_type, url, updated_at, created_at",
-      )
+      .select(DOC_SELECT)
       .eq("id", id)
       .maybeSingle();
 
@@ -188,27 +206,22 @@ export async function getHubDocument(id: string): Promise<{
         document: null,
         error: tableMissing(error)
           ? `문서 테이블이 없습니다. ${SQL_HINT}`
-          : `문서를 불러오지 못했습니다: ${error.message}`,
+          : storageColumnMissing(error)
+            ? `문서 Storage 컬럼이 없습니다. ${SQL_HINT}`
+            : `문서를 불러오지 못했습니다: ${error.message}`,
       };
     }
 
     if (!data) return { document: null };
 
-    return {
-      document: mapRow(
-        data as {
-          id: string;
-          title: string;
-          summary: string | null;
-          category: string | null;
-          visibility: string;
-          source_type: string;
-          url: string | null;
-          updated_at: string;
-          created_at: string;
-        },
-      ),
-    };
+    const row = data as DocRow;
+    let openUrl = row.url ?? "";
+    if (row.storage_path) {
+      const signed = await createHubDocSignedUrl(supabase, row.storage_path);
+      if (signed) openUrl = signed;
+    }
+
+    return { document: mapRow(row, openUrl) };
   } catch (err) {
     unstable_rethrow(err);
     const message = err instanceof Error ? err.message : "알 수 없는 오류";
@@ -226,6 +239,10 @@ function normalizeInput(input: DocumentInput):
         visibility: HubVisibility;
         source_type: DocumentSourceType;
         url: string;
+        storage_path: string;
+        file_name: string;
+        mime_type: string;
+        byte_size: number | null;
       };
     }
   | { ok: false; error: string } {
@@ -233,6 +250,13 @@ function normalizeInput(input: DocumentInput):
   const summary = input.summary.trim();
   const category = input.category.trim() || "일반";
   const url = input.url.trim();
+  const storagePath = (input.storagePath ?? "").trim();
+  const fileName = (input.fileName ?? "").trim();
+  const mimeType = (input.mimeType ?? "").trim();
+  const byteSize =
+    typeof input.byteSize === "number" && Number.isFinite(input.byteSize)
+      ? input.byteSize
+      : null;
 
   if (!title) return { ok: false, error: "제목을 입력해 주세요." };
   if (title.length > 200) {
@@ -259,6 +283,12 @@ function normalizeInput(input: DocumentInput):
   if (url.length > 2000) {
     return { ok: false, error: "주소는 2000자 이하로 적어 주세요." };
   }
+  if (input.sourceType === "file" && !storagePath && !url) {
+    return {
+      ok: false,
+      error: "파일을 업로드하거나 파일 주소를 넣어 주세요.",
+    };
+  }
 
   return {
     ok: true,
@@ -269,12 +299,19 @@ function normalizeInput(input: DocumentInput):
       visibility: input.visibility,
       source_type: input.sourceType,
       url,
+      storage_path: storagePath,
+      file_name: fileName,
+      mime_type: mimeType,
+      byte_size: byteSize,
     },
   };
 }
 
 /** 관리자 세션으로 문서 등록. SERVICE_ROLE 불필요. */
-export async function createHubDocument(input: DocumentInput): Promise<{
+export async function createHubDocument(
+  input: DocumentInput,
+  file?: File | null,
+): Promise<{
   ok: boolean;
   id?: string;
   error?: string;
@@ -288,14 +325,37 @@ export async function createHubDocument(input: DocumentInput): Promise<{
     return { ok: false, error: "관리자만 문서를 등록할 수 있습니다." };
   }
 
-  const normalized = normalizeInput(input);
-  if (!normalized.ok) return { ok: false, error: normalized.error };
+  const documentId = crypto.randomUUID();
+  let uploadedPath = "";
 
   try {
     const supabase = await createBearerClient();
+    let nextInput: DocumentInput = { ...input };
+
+    if (file) {
+      const uploaded = await uploadHubDocFile(supabase, documentId, file);
+      if (!uploaded.ok) return { ok: false, error: uploaded.error };
+      uploadedPath = uploaded.value.storagePath;
+      nextInput = {
+        ...nextInput,
+        sourceType: "file",
+        storagePath: uploaded.value.storagePath,
+        fileName: uploaded.value.fileName,
+        mimeType: uploaded.value.mimeType,
+        byteSize: uploaded.value.byteSize,
+      };
+    }
+
+    const normalized = normalizeInput(nextInput);
+    if (!normalized.ok) {
+      if (uploadedPath) await removeHubDocFile(supabase, uploadedPath);
+      return { ok: false, error: normalized.error };
+    }
+
     const { data, error } = await supabase
       .from("hub_documents")
       .insert({
+        id: documentId,
         ...normalized.value,
         created_by: session.userId,
         updated_by: session.userId,
@@ -304,23 +364,35 @@ export async function createHubDocument(input: DocumentInput): Promise<{
       .maybeSingle();
 
     if (error) {
+      if (uploadedPath) await removeHubDocFile(supabase, uploadedPath);
       return {
         ok: false,
         error: tableMissing(error)
           ? `문서 테이블이 없습니다. ${SQL_HINT}`
-          : error.code === "42501" || error.message.includes("policy")
-            ? "문서 등록이 거부되었습니다. 관리자 역할과 hub_documents RLS를 확인해 주세요."
-            : `문서 등록 실패: ${error.message}`,
+          : storageColumnMissing(error)
+            ? `문서 Storage 컬럼이 없습니다. ${SQL_HINT}`
+            : error.code === "42501" || error.message.includes("policy")
+              ? "문서 등록이 거부되었습니다. 관리자 역할과 hub_documents RLS를 확인해 주세요."
+              : `문서 등록 실패: ${error.message}`,
       };
     }
 
     if (!data?.id) {
+      if (uploadedPath) await removeHubDocFile(supabase, uploadedPath);
       return { ok: false, error: "문서가 저장되지 않았습니다." };
     }
 
     return { ok: true, id: data.id as string };
   } catch (err) {
     unstable_rethrow(err);
+    if (uploadedPath) {
+      try {
+        const supabase = await createBearerClient();
+        await removeHubDocFile(supabase, uploadedPath);
+      } catch {
+        /* 정리 실패는 무시 */
+      }
+    }
     const message = err instanceof Error ? err.message : "알 수 없는 오류";
     return { ok: false, error: message };
   }
@@ -330,6 +402,7 @@ export async function createHubDocument(input: DocumentInput): Promise<{
 export async function updateHubDocument(
   id: string,
   input: DocumentInput,
+  file?: File | null,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!id) return { ok: false, error: "문서 ID가 없습니다." };
 
@@ -342,11 +415,76 @@ export async function updateHubDocument(
     return { ok: false, error: "관리자만 문서를 수정할 수 있습니다." };
   }
 
-  const normalized = normalizeInput(input);
-  if (!normalized.ok) return { ok: false, error: normalized.error };
+  let uploadedPath = "";
 
   try {
     const supabase = await createBearerClient();
+    const { data: existing, error: existingError } = await supabase
+      .from("hub_documents")
+      .select("id, storage_path, file_name, mime_type, byte_size")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (existingError) {
+      return {
+        ok: false,
+        error: tableMissing(existingError)
+          ? `문서 테이블이 없습니다. ${SQL_HINT}`
+          : `문서를 찾지 못했습니다: ${existingError.message}`,
+      };
+    }
+    if (!existing) {
+      return { ok: false, error: "문서를 찾지 못했거나 수정 권한이 없습니다." };
+    }
+
+    const prevPath = String(
+      (existing as { storage_path?: string }).storage_path ?? "",
+    ).trim();
+    let nextInput: DocumentInput = {
+      ...input,
+      storagePath:
+        input.storagePath ??
+        String((existing as { storage_path?: string }).storage_path ?? ""),
+      fileName:
+        input.fileName ??
+        String((existing as { file_name?: string }).file_name ?? ""),
+      mimeType:
+        input.mimeType ??
+        String((existing as { mime_type?: string }).mime_type ?? ""),
+      byteSize:
+        input.byteSize !== undefined
+          ? input.byteSize
+          : ((existing as { byte_size?: number | null }).byte_size ?? null),
+    };
+
+    if (file) {
+      const uploaded = await uploadHubDocFile(supabase, id, file);
+      if (!uploaded.ok) return { ok: false, error: uploaded.error };
+      uploadedPath = uploaded.value.storagePath;
+      nextInput = {
+        ...nextInput,
+        sourceType: "file",
+        storagePath: uploaded.value.storagePath,
+        fileName: uploaded.value.fileName,
+        mimeType: uploaded.value.mimeType,
+        byteSize: uploaded.value.byteSize,
+      };
+    } else if (input.clearStorage) {
+      nextInput = {
+        ...nextInput,
+        storagePath: "",
+        fileName: "",
+        mimeType: "",
+        byteSize: null,
+      };
+    }
+
+    const normalized = normalizeInput(nextInput);
+    if (!normalized.ok) {
+      if (uploadedPath) await removeHubDocFile(supabase, uploadedPath);
+      return { ok: false, error: normalized.error };
+    }
+
     const { data, error } = await supabase
       .from("hub_documents")
       .update({
@@ -358,26 +496,43 @@ export async function updateHubDocument(
       .maybeSingle();
 
     if (error) {
+      if (uploadedPath) await removeHubDocFile(supabase, uploadedPath);
       return {
         ok: false,
         error: tableMissing(error)
           ? `문서 테이블이 없습니다. ${SQL_HINT}`
-          : error.code === "42501" || error.message.includes("policy")
-            ? "문서 수정이 거부되었습니다. 관리자 역할과 hub_documents RLS를 확인해 주세요."
-            : `문서 수정 실패: ${error.message}`,
+          : storageColumnMissing(error)
+            ? `문서 Storage 컬럼이 없습니다. ${SQL_HINT}`
+            : error.code === "42501" || error.message.includes("policy")
+              ? "문서 수정이 거부되었습니다. 관리자 역할과 hub_documents RLS를 확인해 주세요."
+              : `문서 수정 실패: ${error.message}`,
       };
     }
 
     if (!data) {
+      if (uploadedPath) await removeHubDocFile(supabase, uploadedPath);
       return {
         ok: false,
         error: "문서를 찾지 못했거나 수정 권한이 없습니다.",
       };
     }
 
+    // 새 업로드·파일 제거 시 이전 Storage 객체 정리
+    if (prevPath && prevPath !== normalized.value.storage_path) {
+      await removeHubDocFile(supabase, prevPath);
+    }
+
     return { ok: true };
   } catch (err) {
     unstable_rethrow(err);
+    if (uploadedPath) {
+      try {
+        const supabase = await createBearerClient();
+        await removeHubDocFile(supabase, uploadedPath);
+      } catch {
+        /* 정리 실패는 무시 */
+      }
+    }
     const message = err instanceof Error ? err.message : "알 수 없는 오류";
     return { ok: false, error: message };
   }
@@ -400,6 +555,15 @@ export async function deleteHubDocument(
 
   try {
     const supabase = await createBearerClient();
+    const { data: existing } = await supabase
+      .from("hub_documents")
+      .select("storage_path")
+      .eq("id", id)
+      .maybeSingle();
+    const storagePath = String(
+      (existing as { storage_path?: string } | null)?.storage_path ?? "",
+    ).trim();
+
     const { error } = await supabase.from("hub_documents").delete().eq("id", id);
 
     if (error) {
@@ -411,6 +575,10 @@ export async function deleteHubDocument(
             ? "문서 삭제가 거부되었습니다. 관리자 역할과 hub_documents RLS를 확인해 주세요."
             : `문서 삭제 실패: ${error.message}`,
       };
+    }
+
+    if (storagePath) {
+      await removeHubDocFile(supabase, storagePath);
     }
 
     return { ok: true };

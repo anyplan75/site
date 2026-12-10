@@ -5,7 +5,7 @@
 --
 -- 전제: profiles / hub_role / is_hub_admin() 가 이미 있음 (schema.sql 또는 admin-rls.sql)
 -- 일정·업무 캘린더/목록·공개범위(인원·프로젝트 그룹)는 supabase/visibility.sql
---   (hub_share_items) 를 사용합니다. Drive·Storage 업로드는 후속.
+--   (hub_share_items) 를 사용합니다. Storage 실파일은 migrations/*_hub_docs_storage.sql.
 
 -- 공개 범위: 전체 / 사내 / 파트너
 do $$
@@ -47,7 +47,7 @@ create table if not exists public.hub_documents (
   summary text not null default '',
   category text not null default '일반',
   visibility public.hub_visibility not null default 'internal',
-  -- link=외부 링크, file=파일 URL(Drive 등). Storage 업로드는 후속.
+  -- link=외부 링크, file=파일(Storage 또는 외부 URL). 실파일 컬럼은 hub_docs_storage 마이그레이션.
   source_type text not null default 'link'
     check (source_type in ('link', 'file')),
   url text not null default '',
@@ -59,13 +59,13 @@ create table if not exists public.hub_documents (
 );
 
 comment on table public.hub_documents is
-  '[에니플랜]_허브문서 — 멤버 허브 실문서(링크·파일 URL)';
+  '[에니플랜]_허브문서 — 멤버 허브 실문서(링크·Storage 파일)';
 comment on column public.hub_documents.visibility is
   'all=전체, internal=사내(관리자·임원·사원), partner=파트너 대상';
 comment on column public.hub_documents.source_type is
-  'link=웹 링크, file=파일 URL(Drive 연동 전 임시)';
+  'link=웹 링크, file=파일(Storage 업로드 또는 외부 파일 URL)';
 comment on column public.hub_documents.url is
-  '열 수 있는 주소. 비어 있으면 메타만 저장';
+  '외부 주소. Storage면 storage_path 사용·url은 선택';
 
 create index if not exists hub_documents_updated_at_idx
   on public.hub_documents (updated_at desc);

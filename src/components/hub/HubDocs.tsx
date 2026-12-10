@@ -37,8 +37,8 @@ export function HubDocs({
               문서
             </h1>
             <p className="max-w-xl text-base text-fg-muted">
-              현장에서 바로 쓰는 가이드와 양식입니다. Drive 업로드는 후속으로
-              이어지고, 지금은 링크·파일 주소로 등록합니다.
+              현장에서 바로 쓰는 가이드와 양식입니다. 웹 링크·Drive 주소뿐
+              아니라 Storage로 실파일도 올릴 수 있습니다.
             </p>
           </div>
           {canManageContent(role) ? (

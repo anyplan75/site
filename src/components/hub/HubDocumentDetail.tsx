@@ -19,6 +19,13 @@ type HubDocumentDetailProps = {
   mode: "mock" | "authenticated";
 };
 
+function formatBytes(n: number | null): string {
+  if (n == null || !Number.isFinite(n) || n <= 0) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function HubDocumentDetail({
   document: doc,
   mode,
@@ -28,6 +35,9 @@ export function HubDocumentDetail({
     DocumentFormState,
     FormData
   >(deleteHubDocumentAction, {});
+
+  const openHref = doc.openUrl || doc.url;
+  const hasFile = Boolean(doc.storagePath) || Boolean(openHref);
 
   return (
     <article className="mx-auto max-w-2xl space-y-8">
@@ -83,20 +93,41 @@ export function HubDocumentDetail({
         <p className="text-base leading-relaxed text-fg-muted">{doc.summary}</p>
       ) : null}
 
-      {doc.url ? (
-        <p>
-          <a
-            href={doc.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-accent transition-opacity hover:opacity-80"
-          >
-            {doc.sourceType === "file" ? "파일 열기" : "링크 열기"} →
-          </a>
-        </p>
+      {hasFile ? (
+        <div className="space-y-2">
+          {doc.fileName ? (
+            <p className="text-sm text-fg-muted">
+              {doc.fileName}
+              {doc.byteSize ? (
+                <span> · {formatBytes(doc.byteSize)}</span>
+              ) : null}
+              {doc.storagePath ? <span> · Storage</span> : null}
+            </p>
+          ) : null}
+          {openHref ? (
+            <p>
+              <a
+                href={openHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent transition-opacity hover:opacity-80"
+              >
+                {doc.sourceType === "file" || doc.storagePath
+                  ? "파일 열기"
+                  : "링크 열기"}{" "}
+                →
+              </a>
+            </p>
+          ) : (
+            <p className="text-sm text-fg-muted">
+              저장된 파일이 있으나 지금 열 주소를 만들지 못했습니다. 잠시 후
+              다시 열어 주세요.
+            </p>
+          )}
+        </div>
       ) : (
         <p className="text-sm text-fg-muted">
-          연결된 주소가 없습니다. Drive 연동 후 파일을 붙일 수 있습니다.
+          연결된 파일이나 주소가 없습니다.
         </p>
       )}
     </article>
