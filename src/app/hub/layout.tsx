@@ -6,8 +6,17 @@ import { getHubAuthSession } from "@/lib/hub/profile";
 
 export const metadata: Metadata = {
   title: "멤버 허브",
-  description: "에니플랜 멤버용 공지·문서·일정 허브",
+  description: "에니플랜 멤버용 공지·문서·일정·메시지 허브",
   robots: { index: false, follow: false },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "에니플랜 허브",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    apple: "/brand/anyplan-mark-dark.png",
+  },
 };
 
 async function HubShellWithAuth({ children }: { children: ReactNode }) {

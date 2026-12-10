@@ -25,7 +25,16 @@ const NAV: { section: HubSection; href: string; label: string }[] = [
   { section: "docs", href: "/hub/docs", label: "문서" },
   { section: "schedule", href: "/hub/schedule", label: "일정" },
   { section: "projects", href: "/hub/projects", label: "프로젝트" },
+  { section: "messages", href: "/hub/messages", label: "메시지" },
   { section: "admin", href: "/hub/admin", label: "관리" },
+];
+
+/** 폰·패드 하단 탭 — 자주 쓰는 진입만 */
+const MOBILE_TAB: { section: HubSection; href: string; label: string }[] = [
+  { section: "home", href: "/hub", label: "홈" },
+  { section: "messages", href: "/hub/messages", label: "메시지" },
+  { section: "schedule", href: "/hub/schedule", label: "일정" },
+  { section: "projects", href: "/hub/projects", label: "프로젝트" },
 ];
 
 function HubChrome({ children }: { children: ReactNode }) {
@@ -41,7 +50,9 @@ function HubChrome({ children }: { children: ReactNode }) {
   } = useHubRole();
   const allowed = new Set(HUB_ROLE_SECTIONS[role]);
   const navItems = NAV.filter((item) => allowed.has(item.section));
+  const mobileTabs = MOBILE_TAB.filter((item) => allowed.has(item.section));
   const isAuth = mode === "authenticated";
+  const isMessagesRoute = pathname.startsWith("/hub/messages");
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-bg text-fg">
@@ -110,7 +121,7 @@ function HubChrome({ children }: { children: ReactNode }) {
           </div>
 
           <nav
-            className="flex flex-wrap gap-1 border-t border-line pt-3"
+            className="hidden flex-wrap gap-1 border-t border-line pt-3 sm:flex"
             aria-label="허브 메뉴"
           >
             {navItems.map((item) => {
@@ -136,23 +147,31 @@ function HubChrome({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-5xl flex-1 px-5 py-8 sm:px-8">
-        <p className="mb-6 max-w-2xl text-sm leading-relaxed text-fg-muted">
-          {roleBlurb(role)}
-          {canManageContent(role) ? (
-            <>
-              {" "}
-              <span className="text-accent">
-                쓰기·관리 안내가 함께 표시됩니다.
-              </span>
-            </>
-          ) : null}
-        </p>
-        <p className="mb-8 text-xs text-fg-muted">
-          {isAuth
-            ? "로그인된 계정 역할로 메뉴·권한이 적용됩니다."
-            : "Auth 시크릿 전에는 위 역할 선택(mock)으로 메뉴·권한 차이만 미리 봅니다. 로그인 성공 시 DB 역할로 바뀝니다."}
-        </p>
+      <div
+        className={`mx-auto w-full max-w-5xl flex-1 px-5 sm:px-8 ${
+          isMessagesRoute ? "py-4 sm:py-8" : "py-8"
+        }`}
+      >
+        {!isMessagesRoute ? (
+          <>
+            <p className="mb-6 max-w-2xl text-sm leading-relaxed text-fg-muted">
+              {roleBlurb(role)}
+              {canManageContent(role) ? (
+                <>
+                  {" "}
+                  <span className="text-accent">
+                    쓰기·관리 안내가 함께 표시됩니다.
+                  </span>
+                </>
+              ) : null}
+            </p>
+            <p className="mb-8 text-xs text-fg-muted">
+              {isAuth
+                ? "로그인된 계정 역할로 메뉴·권한이 적용됩니다."
+                : "Auth 시크릿 전에는 위 역할 선택(mock)으로 메뉴·권한 차이만 미리 봅니다. 로그인 성공 시 DB 역할로 바뀝니다."}
+            </p>
+          </>
+        ) : null}
         {usedStaffFallback ? (
           <div
             className="mb-8 rounded-md border border-line bg-bg-elevated px-4 py-3 text-sm text-fg-muted"
@@ -180,7 +199,34 @@ function HubChrome({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      <footer className="border-t border-line px-5 py-6 text-center text-xs text-fg-muted sm:px-8">
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur-md sm:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        aria-label="모바일 허브 탭"
+      >
+        <ul className="mx-auto flex max-w-5xl items-stretch justify-around px-1 py-1">
+          {mobileTabs.map((item) => {
+            const active =
+              item.href === "/hub"
+                ? pathname === "/hub"
+                : pathname.startsWith(item.href);
+            return (
+              <li key={item.href} className="flex-1">
+                <Link
+                  href={item.href}
+                  className={`flex min-h-12 flex-col items-center justify-center text-xs transition-colors ${
+                    active ? "text-accent" : "text-fg-muted"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <footer className="hidden border-t border-line px-5 py-6 text-center text-xs text-fg-muted sm:block sm:px-8">
         (주)에니플랜 · 멤버 허브
         {isAuth ? "" : " (미리보기)"}
       </footer>
