@@ -15,7 +15,7 @@ import {
 } from "@/app/hub/notices/actions";
 
 type HubNoticeFormProps =
-  | { mode: "create" }
+  | { mode: "create"; draftTitle?: string; draftBody?: string }
   | { mode: "edit"; notice: HubNoticeRecord };
 
 function toDateInputValue(isoOrDate: string): string {
@@ -37,6 +37,10 @@ export function HubNoticeForm(props: HubNoticeFormProps) {
   >(action, {});
 
   const notice = isEdit ? props.notice : null;
+  const draftTitle =
+    !isEdit && props.mode === "create" ? (props.draftTitle ?? "") : "";
+  const draftBody =
+    !isEdit && props.mode === "create" ? (props.draftBody ?? "") : "";
   const defaultAudience: NoticeAudience = notice?.audience ?? "internal";
   const defaultPublished = notice
     ? toDateInputValue(notice.publishedAt || notice.date)
@@ -54,7 +58,7 @@ export function HubNoticeForm(props: HubNoticeFormProps) {
           id="notice-title"
           name="title"
           required
-          defaultValue={notice?.title ?? ""}
+          defaultValue={notice?.title ?? draftTitle}
           className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-fg outline-none focus:border-accent"
           placeholder="예: 12월 현장 일정 공유 방식 안내"
         />
@@ -69,7 +73,7 @@ export function HubNoticeForm(props: HubNoticeFormProps) {
           name="body"
           required
           rows={10}
-          defaultValue={notice?.body ?? ""}
+          defaultValue={notice?.body ?? draftBody}
           className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm leading-relaxed text-fg outline-none focus:border-accent"
           placeholder="공지 내용을 적어 주세요."
         />
