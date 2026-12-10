@@ -1,6 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useDeferredValue, useState } from "react";
+import {
+  HubListSearch,
+  matchesHubSearch,
+} from "@/components/hub/HubListSearch";
 import type { HubChannelSummary } from "@/lib/hub/messages";
 import { HubPushEnable } from "@/components/hub/HubPushEnable";
 
@@ -31,6 +36,18 @@ export function HubMessages({
   pushEnabled = false,
   vapidPublicKey = null,
 }: HubMessagesProps) {
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const filtered = channels.filter((ch) =>
+    matchesHubSearch(
+      deferredQuery,
+      ch.peerLabel,
+      ch.preview,
+      ch.title,
+      ch.kind === "group" ? "그룹" : "DM",
+    ),
+  );
+
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -57,6 +74,17 @@ export function HubMessages({
         <HubPushEnable enabled={pushEnabled} publicKey={vapidPublicKey} />
       ) : null}
 
+      {channels.length > 0 ? (
+        <HubListSearch
+          value={query}
+          onChange={setQuery}
+          placeholder="상대·미리보기 검색"
+          label="대화 검색"
+          resultCount={filtered.length}
+          totalCount={channels.length}
+        />
+      ) : null}
+
       {loadError ? (
         <p
           className="rounded-md border border-line bg-bg-elevated px-4 py-3 text-sm text-red-400"
@@ -76,9 +104,11 @@ export function HubMessages({
             첫 대화 시작하기
           </Link>
         </div>
+      ) : filtered.length === 0 ? (
+        <p className="text-sm text-fg-muted">검색 결과가 없습니다.</p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
-          {channels.map((ch) => (
+          {filtered.map((ch) => (
             <li key={ch.id}>
               <Link
                 href={`/hub/messages/${ch.id}`}

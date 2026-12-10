@@ -1,6 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useDeferredValue, useState } from "react";
+import {
+  HubListSearch,
+  matchesHubSearch,
+} from "@/components/hub/HubListSearch";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import {
   DOCUMENT_SOURCE_LABEL,
@@ -21,12 +26,24 @@ export function HubDocs({
   mode,
 }: HubDocsProps) {
   const { role } = useHubRole();
-  const list =
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const roleList =
     mode === "mock" && role === "partner"
       ? documents.filter(
           (d) => d.visibility === "all" || d.visibility === "partner",
         )
       : documents;
+  const list = roleList.filter((d) =>
+    matchesHubSearch(
+      deferredQuery,
+      d.title,
+      d.summary,
+      d.category,
+      HUB_VISIBILITY_LABEL[d.visibility],
+      DOCUMENT_SOURCE_LABEL[d.sourceType],
+    ),
+  );
 
   return (
     <div className="space-y-8">
@@ -63,6 +80,17 @@ export function HubDocs({
         ) : null}
       </header>
 
+      {roleList.length > 0 ? (
+        <HubListSearch
+          value={query}
+          onChange={setQuery}
+          placeholder="제목·요약·분류 검색"
+          label="문서 검색"
+          resultCount={list.length}
+          totalCount={roleList.length}
+        />
+      ) : null}
+
       {loadError ? (
         <p className="text-sm text-red-400" role="alert">
           {loadError}
@@ -70,7 +98,11 @@ export function HubDocs({
       ) : null}
 
       {list.length === 0 && !loadError ? (
-        <p className="text-sm text-fg-muted">등록된 문서가 없습니다.</p>
+        <p className="text-sm text-fg-muted">
+          {roleList.length === 0
+            ? "등록된 문서가 없습니다."
+            : "검색 결과가 없습니다."}
+        </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
           {list.map((d) => (
