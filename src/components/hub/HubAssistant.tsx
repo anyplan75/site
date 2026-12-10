@@ -1,16 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useState } from "react";
 import {
   AI_TASK_LABEL,
   AI_TASKS,
+  stripScheduleJsonBlock,
+  type AiChatMessage,
+  type AiProviderAvailability,
+  type AiScheduleCandidate,
   type AiTask,
+  type AiThreadSummary,
   type AiTurnRecord,
 } from "@/lib/hub/ai-shared";
-import type { AiProviderAvailability } from "@/lib/hub/ai-shared";
 import {
   askHubAssistantAction,
+  deleteAiThreadAction,
+  registerAiScheduleAction,
   type AssistantFormState,
 } from "@/app/hub/assistant/actions";
 
@@ -21,6 +28,12 @@ type HubAssistantProps = {
   turns: AiTurnRecord[];
   turnsError?: string | null;
   canSeeUsage: boolean;
+  canRegisterSchedule: boolean;
+  threads: AiThreadSummary[];
+  threadsError?: string | null;
+  activeThreadId: string | null;
+  messages: AiChatMessage[];
+  activeTask: AiTask;
 };
 
 const QUICK: { task: AiTask; prompt: string; label: string }[] = [
@@ -55,6 +68,75 @@ function formatWhen(iso: string) {
   }).format(d);
 }
 
+function ScheduleRegisterButtons({
+  candidates,
+  enabled,
+}: {
+  candidates: AiScheduleCandidate[];
+  enabled: boolean;
+}) {
+  const [state, formAction, pending] = useActionState(
+    registerAiScheduleAction,
+    {},
+  );
+
+  if (!enabled || candidates.length === 0) return null;
+
+  return (
+    <div className="space-y-3 border-t border-line pt-4">
+      <p className="text-sm text-fg">일정·업무로 바로 등록</p>
+      <p className="text-xs text-fg-muted">
+        공개 대상은 본인으로 저장됩니다. 필요하면 일정 화면에서 범위를
+        바꾸세요.
+      </p>
+      <ul className="space-y-2">
+        {candidates.map((c, idx) => (
+          <li
+            key={`${c.title}-${idx}`}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm"
+          >
+            <div className="min-w-0">
+              <p className="font-medium text-fg">{c.title}</p>
+              <p className="text-xs text-fg-muted">
+                {c.kind === "task" ? "업무" : "일정"}
+                {c.whenLabel ? ` · ${c.whenLabel}` : ""}
+                {c.place ? ` · ${c.place}` : ""}
+              </p>
+            </div>
+            <form action={formAction}>
+              <input type="hidden" name="title" value={c.title} />
+              <input type="hidden" name="whenLabel" value={c.whenLabel} />
+              <input type="hidden" name="place" value={c.place} />
+              <input type="hidden" name="body" value={c.body} />
+              <input type="hidden" name="kind" value={c.kind} />
+              <button
+                type="submit"
+                disabled={pending}
+                className="rounded-md border border-accent px-2.5 py-1 text-xs text-accent transition-opacity hover:opacity-80 disabled:opacity-50"
+              >
+                {pending ? "등록 중…" : "등록"}
+              </button>
+            </form>
+          </li>
+        ))}
+      </ul>
+      {state.error ? (
+        <p className="text-sm text-red-400" role="alert">
+          {state.error}
+        </p>
+      ) : null}
+      {state.ok ? (
+        <p className="text-sm text-accent">
+          등록했습니다.{" "}
+          <Link href="/hub/schedule" className="underline-offset-2 hover:underline">
+            일정 보기
+          </Link>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function HubAssistant({
   configured,
   providers,
@@ -62,175 +144,306 @@ export function HubAssistant({
   turns,
   turnsError = null,
   canSeeUsage,
+  canRegisterSchedule,
+  threads,
+  threadsError = null,
+  activeThreadId,
+  messages,
+  activeTask,
 }: HubAssistantProps) {
-  const [task, setTask] = useState<AiTask>("chat");
+  const router = useRouter();
+  const [task, setTask] = useState<AiTask>(activeTask);
   const [message, setMessage] = useState("");
+  const [threadId, setThreadId] = useState<string | null>(activeThreadId);
+  const [syncedThreadId, setSyncedThreadId] = useState(activeThreadId);
+  const [syncedTask, setSyncedTask] = useState(activeTask);
   const [state, formAction, pending] = useActionState<
     AssistantFormState,
     FormData
   >(askHubAssistantAction, { ok: false });
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-8">
-      <header className="space-y-2">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
-          AI 비서
-        </h1>
-        <p className="max-w-xl text-base text-fg-muted">
-          공지 초안·일정 제안·진행 요약을 도와 줍니다. 열람 가능한 허브
-          자료만 참고합니다.
-        </p>
-        <p className="text-xs text-fg-muted">
-          {statusHint}
-          {providers.some((p) => p.configured) ? (
-            <>
-              {" "}
-              사용 가능:{" "}
-              {providers
-                .filter((p) => p.configured)
-                .map((p) => p.label)
-                .join(", ")}
-            </>
-          ) : null}
-        </p>
-      </header>
+  // props가 바뀌면 effect 없이 맞춤 (HubMessageThread와 동일 패턴)
+  if (activeThreadId !== syncedThreadId) {
+    setSyncedThreadId(activeThreadId);
+    setThreadId(activeThreadId);
+  }
+  if (activeTask !== syncedTask) {
+    setSyncedTask(activeTask);
+    setTask(activeTask);
+  }
 
-      <div className="flex flex-wrap gap-2">
-        {QUICK.map((q) => (
-          <button
-            key={q.task}
-            type="button"
-            className="rounded-md border border-line px-3 py-1.5 text-sm text-fg transition-opacity hover:opacity-80"
+  useEffect(() => {
+    if (state.ok && state.threadId && state.threadId !== activeThreadId) {
+      router.replace(`/hub/assistant?thread=${state.threadId}`);
+    }
+  }, [state.ok, state.threadId, activeThreadId, router]);
+
+  const displayCandidates =
+    state.scheduleCandidates && state.scheduleCandidates.length > 0
+      ? state.scheduleCandidates
+      : [];
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <aside className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-medium text-fg">대화 이력</h2>
+          <Link
+            href="/hub/assistant"
+            className="text-xs text-accent transition-opacity hover:opacity-80"
             onClick={() => {
-              setTask(q.task);
-              setMessage(q.prompt);
+              setThreadId(null);
+              setMessage("");
             }}
           >
-            {q.label}
-          </button>
-        ))}
-      </div>
-
-      <form action={formAction} className="space-y-4">
-        <div className="space-y-2">
-          <label htmlFor="ai-task" className="block text-sm text-fg">
-            작업
-          </label>
-          <select
-            id="ai-task"
-            name="task"
-            value={task}
-            onChange={(e) => setTask(e.target.value as AiTask)}
-            className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
-          >
-            {AI_TASKS.map((t) => (
-              <option key={t} value={t}>
-                {AI_TASK_LABEL[t]}
-              </option>
-            ))}
-          </select>
+            새 대화
+          </Link>
         </div>
-
-        <div className="space-y-2">
-          <label htmlFor="ai-message" className="block text-sm text-fg">
-            요청
-          </label>
-          <textarea
-            id="ai-message"
-            name="message"
-            required
-            rows={5}
-            maxLength={4000}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm leading-relaxed text-fg outline-none focus:border-accent"
-            placeholder="예: 파트너에게 보낼 현장 안내 공지 초안을 적어 주세요."
-            disabled={!configured || pending}
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={!configured || pending}
-          className="rounded-md border border-accent bg-accent/10 px-4 py-2 text-sm text-accent transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {pending ? "작성 중…" : "요청하기"}
-        </button>
-      </form>
-
-      {state.error ? (
-        <p className="text-sm text-red-400" role="alert">
-          {state.error}
-        </p>
-      ) : null}
-
-      {state.ok && state.reply ? (
-        <section className="space-y-3 border-t border-line pt-6">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-fg-muted">
-            <span>응답</span>
-            {state.provider ? <span>{state.provider}</span> : null}
-            {state.model ? <span>{state.model}</span> : null}
-          </div>
-          <div className="whitespace-pre-wrap text-sm leading-relaxed text-fg">
-            {state.reply}
-          </div>
-          {state.noticeDraftHref ? (
-            <p>
-              <Link
-                href={state.noticeDraftHref}
-                className="text-sm text-accent transition-opacity hover:opacity-80"
-              >
-                이 초안으로 공지 작성 열기 →
-              </Link>
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-
-      {canSeeUsage ? (
-        <section className="space-y-3 border-t border-line pt-6">
-          <h2 className="text-lg font-medium text-fg">최근 사용량</h2>
-          {turnsError ? (
-            <p className="text-sm text-red-400" role="alert">
-              {turnsError}
-            </p>
-          ) : null}
-          {turns.length === 0 && !turnsError ? (
-            <p className="text-sm text-fg-muted">아직 기록이 없습니다.</p>
-          ) : (
-            <ul className="divide-y divide-line border-y border-line text-sm">
-              {turns.map((t) => (
-                <li
-                  key={t.id}
-                  className="flex flex-wrap items-baseline justify-between gap-2 py-3"
-                >
-                  <div>
-                    <span className="text-fg">{AI_TASK_LABEL[t.task]}</span>
-                    <span className="mx-2 text-line">·</span>
-                    <span className="text-fg-muted">
-                      {t.ok ? `${t.provider}/${t.model || "-"}` : "실패"}
-                    </span>
-                    {t.inputTokens != null || t.outputTokens != null ? (
-                      <span className="ml-2 text-xs text-fg-muted">
-                        tok {t.inputTokens ?? "-"}/{t.outputTokens ?? "-"}
-                      </span>
-                    ) : null}
-                    {!t.ok && t.error ? (
-                      <p className="mt-1 text-xs text-red-400">{t.error}</p>
-                    ) : null}
-                  </div>
-                  <time
-                    className="text-xs text-fg-muted"
-                    dateTime={t.createdAt}
+        {threadsError ? (
+          <p className="text-xs text-red-400" role="alert">
+            {threadsError}
+          </p>
+        ) : null}
+        {threads.length === 0 && !threadsError ? (
+          <p className="text-xs text-fg-muted">아직 저장된 대화가 없습니다.</p>
+        ) : (
+          <ul className="space-y-1">
+            {threads.map((t) => {
+              const active = t.id === (threadId || activeThreadId);
+              return (
+                <li key={t.id}>
+                  <Link
+                    href={`/hub/assistant?thread=${t.id}`}
+                    className={`block rounded-md px-2 py-1.5 text-sm transition-colors ${
+                      active
+                        ? "bg-accent-soft text-accent"
+                        : "text-fg-muted hover:text-fg"
+                    }`}
                   >
-                    {formatWhen(t.createdAt)}
-                  </time>
+                    <span className="line-clamp-2">{t.title}</span>
+                    <span className="mt-0.5 block text-[10px] opacity-80">
+                      {AI_TASK_LABEL[t.task]} · {formatWhen(t.updatedAt)}
+                    </span>
+                  </Link>
                 </li>
+              );
+            })}
+          </ul>
+        )}
+      </aside>
+
+      <div className="space-y-8">
+        <header className="space-y-2">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
+            AI 비서
+          </h1>
+          <p className="max-w-xl text-base text-fg-muted">
+            공지 초안·일정 제안·진행 요약을 도와 줍니다. 대화는 이력에
+            남고, 일정 제안은 바로 등록할 수 있습니다.
+          </p>
+          <p className="text-xs text-fg-muted">
+            {statusHint}
+            {providers.some((p) => p.configured) ? (
+              <>
+                {" "}
+                사용 가능:{" "}
+                {providers
+                  .filter((p) => p.configured)
+                  .map((p) => p.label)
+                  .join(", ")}
+              </>
+            ) : null}
+          </p>
+        </header>
+
+        <div className="flex flex-wrap gap-2">
+          {QUICK.map((q) => (
+            <button
+              key={q.task}
+              type="button"
+              className="rounded-md border border-line px-3 py-1.5 text-sm text-fg transition-opacity hover:opacity-80"
+              onClick={() => {
+                setTask(q.task);
+                setMessage(q.prompt);
+              }}
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+
+        {(messages.length > 0 || (state.ok && state.reply)) && (
+          <section className="space-y-4 rounded-md border border-line p-4">
+            {messages.map((m) => (
+              <div key={m.id} className="space-y-1">
+                <p className="text-xs text-fg-muted">
+                  {m.role === "user" ? "나" : "AI"}
+                  {m.role === "assistant" && m.provider
+                    ? ` · ${m.provider}`
+                    : ""}
+                </p>
+                <div className="whitespace-pre-wrap text-sm leading-relaxed text-fg">
+                  {m.role === "assistant"
+                    ? stripScheduleJsonBlock(m.content)
+                    : m.content}
+                </div>
+              </div>
+            ))}
+            {state.ok && state.reply && !messages.some((m) => m.content === state.reply) ? (
+              <div className="space-y-1 border-t border-line pt-4">
+                <p className="text-xs text-fg-muted">
+                  AI
+                  {state.provider ? ` · ${state.provider}` : ""}
+                  {state.model ? ` / ${state.model}` : ""}
+                </p>
+                <div className="whitespace-pre-wrap text-sm leading-relaxed text-fg">
+                  {stripScheduleJsonBlock(state.reply)}
+                </div>
+                {state.noticeDraftHref ? (
+                  <p>
+                    <Link
+                      href={state.noticeDraftHref}
+                      className="text-sm text-accent transition-opacity hover:opacity-80"
+                    >
+                      이 초안으로 공지 작성 열기 →
+                    </Link>
+                  </p>
+                ) : null}
+                <ScheduleRegisterButtons
+                  candidates={displayCandidates}
+                  enabled={canRegisterSchedule}
+                />
+              </div>
+            ) : null}
+            {state.ok && state.reply && messages.some((m) => m.content === state.reply) ? (
+              <ScheduleRegisterButtons
+                candidates={displayCandidates}
+                enabled={canRegisterSchedule}
+              />
+            ) : null}
+          </section>
+        )}
+
+        <form action={formAction} className="space-y-4">
+          {threadId ? (
+            <input type="hidden" name="threadId" value={threadId} />
+          ) : null}
+          <div className="space-y-2">
+            <label htmlFor="ai-task" className="block text-sm text-fg">
+              작업
+            </label>
+            <select
+              id="ai-task"
+              name="task"
+              value={task}
+              onChange={(e) => setTask(e.target.value as AiTask)}
+              className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+            >
+              {AI_TASKS.map((t) => (
+                <option key={t} value={t}>
+                  {AI_TASK_LABEL[t]}
+                </option>
               ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="ai-message" className="block text-sm text-fg">
+              요청
+            </label>
+            <textarea
+              id="ai-message"
+              name="message"
+              required
+              rows={5}
+              maxLength={4000}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm leading-relaxed text-fg outline-none focus:border-accent"
+              placeholder="예: 파트너에게 보낼 현장 안내 공지 초안을 적어 주세요."
+              disabled={!configured || pending}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={!configured || pending}
+              className="rounded-md border border-accent bg-accent/10 px-4 py-2 text-sm text-accent transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {pending ? "작성 중…" : "요청하기"}
+            </button>
+          </div>
+        </form>
+
+        {activeThreadId ? (
+          <form action={deleteAiThreadAction}>
+            <input type="hidden" name="threadId" value={activeThreadId} />
+            <button
+              type="submit"
+              className="text-sm text-fg-muted transition-opacity hover:opacity-80"
+              onClick={(e) => {
+                if (!window.confirm("이 대화를 삭제할까요?")) {
+                  e.preventDefault();
+                }
+              }}
+            >
+              대화 삭제
+            </button>
+          </form>
+        ) : null}
+
+        {state.error ? (
+          <p className="text-sm text-red-400" role="alert">
+            {state.error}
+          </p>
+        ) : null}
+
+        {canSeeUsage ? (
+          <section className="space-y-3 border-t border-line pt-6">
+            <h2 className="text-lg font-medium text-fg">최근 사용량</h2>
+            {turnsError ? (
+              <p className="text-sm text-red-400" role="alert">
+                {turnsError}
+              </p>
+            ) : null}
+            {turns.length === 0 && !turnsError ? (
+              <p className="text-sm text-fg-muted">아직 기록이 없습니다.</p>
+            ) : (
+              <ul className="divide-y divide-line border-y border-line text-sm">
+                {turns.map((t) => (
+                  <li
+                    key={t.id}
+                    className="flex flex-wrap items-baseline justify-between gap-2 py-3"
+                  >
+                    <div>
+                      <span className="text-fg">{AI_TASK_LABEL[t.task]}</span>
+                      <span className="mx-2 text-line">·</span>
+                      <span className="text-fg-muted">
+                        {t.ok ? `${t.provider}/${t.model || "-"}` : "실패"}
+                      </span>
+                      {t.inputTokens != null || t.outputTokens != null ? (
+                        <span className="ml-2 text-xs text-fg-muted">
+                          tok {t.inputTokens ?? "-"}/{t.outputTokens ?? "-"}
+                        </span>
+                      ) : null}
+                      {!t.ok && t.error ? (
+                        <p className="mt-1 text-xs text-red-400">{t.error}</p>
+                      ) : null}
+                    </div>
+                    <time
+                      className="text-xs text-fg-muted"
+                      dateTime={t.createdAt}
+                    >
+                      {formatWhen(t.createdAt)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }
