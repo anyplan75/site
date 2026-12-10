@@ -49,6 +49,13 @@ export async function deleteAiThreadAction(
   redirect("/hub/assistant");
 }
 
+function collectMulti(formData: FormData, key: string): string[] {
+  return formData
+    .getAll(key)
+    .map((v) => String(v).trim())
+    .filter(Boolean);
+}
+
 export async function registerAiScheduleAction(
   _prev: { ok?: boolean; error?: string; id?: string },
   formData: FormData,
@@ -64,11 +71,19 @@ export async function registerAiScheduleAction(
         : "schedule",
   };
 
-  const result = await registerAiScheduleItem(candidate);
+  const projectId = String(formData.get("projectId") ?? "").trim() || null;
+  const result = await registerAiScheduleItem(candidate, {
+    profileIds: collectMulti(formData, "profileIds"),
+    projectGroupIds: collectMulti(formData, "projectGroupIds"),
+    projectId,
+  });
   if (!result.ok) {
     return { ok: false, error: result.error };
   }
   revalidatePath("/hub/schedule");
   revalidatePath("/hub/assistant");
+  if (projectId) {
+    revalidatePath(`/hub/projects/${projectId}`);
+  }
   return { ok: true, id: result.id };
 }

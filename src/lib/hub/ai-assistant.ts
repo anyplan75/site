@@ -542,9 +542,14 @@ export async function askHubAssistant(input: {
   }
 }
 
-/** AI가 제안한 일정·업무 1건을 허브 일정에 등록 (공개 대상=본인). */
+/** AI가 제안한 일정·업무 1건을 허브 일정에 등록 (공개 대상·프로젝트 선택). */
 export async function registerAiScheduleItem(
   candidate: AiScheduleCandidate,
+  options?: {
+    profileIds?: string[];
+    projectGroupIds?: string[];
+    projectId?: string | null;
+  },
 ): Promise<{ ok: boolean; id?: string; error?: string }> {
   const session = await getHubAuthSession();
   if (!session.signedIn || !session.userId || !session.role) {
@@ -557,6 +562,20 @@ export async function registerAiScheduleItem(
     };
   }
 
+  const profileIds = (options?.profileIds ?? [])
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const projectGroupIds = (options?.projectGroupIds ?? [])
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const projectId = (options?.projectId ?? "").trim() || null;
+
+  // 대상을 비우면 본인만 (안전한 기본값)
+  const resolvedProfiles =
+    profileIds.length > 0 || projectGroupIds.length > 0
+      ? profileIds
+      : [session.userId];
+
   return createShareItem({
     kind: candidate.kind,
     title: candidate.title,
@@ -564,7 +583,9 @@ export async function registerAiScheduleItem(
     whenLabel: candidate.whenLabel,
     place: candidate.place,
     status: "예정",
-    profileIds: [session.userId],
+    projectId,
+    profileIds: resolvedProfiles,
+    projectGroupIds,
   });
 }
 
