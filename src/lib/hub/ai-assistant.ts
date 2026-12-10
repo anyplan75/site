@@ -15,6 +15,8 @@ import { completeWithBestProvider } from "@/lib/hub/ai-providers";
 import { createShareItem } from "@/lib/hub/visibility";
 import { canEditProject } from "@/lib/hub/roles";
 import {
+  AI_BUSINESS_SCOPE_REFUSAL,
+  assessHubBusinessScope,
   extractScheduleCandidates,
   isAiTask,
   stripScheduleJsonBlock,
@@ -35,14 +37,22 @@ export type {
   AiTurnRecord,
 } from "@/lib/hub/ai-shared";
 export {
+  AI_BUSINESS_SCOPE_REFUSAL,
   AI_TASK_LABEL,
   AI_TASKS,
+  assessHubBusinessScope,
   extractScheduleCandidates,
   isAiTask,
   stripScheduleJsonBlock,
 } from "@/lib/hub/ai-shared";
 
-const SYSTEM_BASE = `당신은 (주)에니플랜 멤버 허브의 한국어 AI 비서입니다.
+const SYSTEM_BASE = `당신은 (주)에니플랜(anyplan.me) 멤버 허브 전용 한국어 AI 비서입니다.
+범위(엄수):
+- anyplan.me 멤버 허브와 (주)에니플랜 회사 업무에만 답합니다.
+- 허용: 공지·일정·문서·프로젝트·회의실·시뮬·메시지·역할·파트너 공유·현장·행사·영상·미디어·음향·조명·LED 렌탈·설치 등.
+- 거부: 일반 잡담, 개인 상담, 숙제·창작 대행, 날씨·연애·게임·무관한 잡지식, 허브와 무관한 코딩/번역 요청.
+- 범위 밖이면 한두 문장으로 정중히 거절하고, 허브·회사 업무로 다시 물어 달라고만 안내하세요. 범위 밖 내용은 답하지 마세요.
+규칙:
 - 허브 자료에 없는 사실·일정·인원을 지어내지 마세요.
 - 짧고 명확한 한국어로 답하세요.
 - 공지 초안은 제목/본문/권장 공개대상을 구분하세요.
@@ -53,18 +63,18 @@ const SYSTEM_BASE = `당신은 (주)에니플랜 멤버 허브의 한국어 AI �
 function taskInstruction(task: AiTask): string {
   switch (task) {
     case "draft_notice":
-      return "요청을 바탕으로 멤버 허브 공지 초안을 작성하세요. 형식: 제목 / 본문 / 권장 공개범위(전체·사내·파트너).";
+      return "요청을 바탕으로 멤버 허브 공지 초안을 작성하세요. 형식: 제목 / 본문 / 권장 공개범위(전체·사내·파트너). 회사 업무와 무관하면 거절하세요.";
     case "schedule":
-      return `요청과 기존 일정을 보고 일정·업무 후보를 제안하세요.
+      return `요청과 기존 일정을 보고 일정·업무 후보를 제안하세요. 회사·허브 업무와 무관하면 JSON 없이 거절하세요.
 사람 읽기용 설명 뒤에, 반드시 아래 JSON 블록을 붙이세요 (등록 버튼용).
 ===SCHEDULE_JSON===
 [{"title":"제목","whenLabel":"YYYY-MM-DD","place":"장소","body":"한줄설명","kind":"schedule"}]
 ===END===
 kind는 schedule(일정) 또는 task(업무). 최대 5개.`;
     case "summary":
-      return "최근 공지·일정·문서·프로젝트를 바탕으로 지금 진행 상황을 짧게 요약하고, 다음에 챙길 일을 3개 이내로 제안하세요.";
+      return "최근 공지·일정·문서·프로젝트를 바탕으로 지금 진행 상황을 짧게 요약하고, 다음에 챙길 일을 3개 이내로 제안하세요. 허브 밖 주제면 거절하세요.";
     case "chat":
-      return "멤버의 질문에 허브 맥락과 이전 대화를 참고해 답하세요.";
+      return "멤버의 허브·회사 업무 질문에만, 허브 맥락과 이전 대화를 참고해 답하세요. 잡담·무관 주제는 거절하세요.";
   }
 }
 
@@ -365,6 +375,11 @@ export async function askHubAssistant(input: {
   }
   if (!isAiTask(input.task)) {
     return { ok: false, error: "올바른 작업 종류를 선택해 주세요." };
+  }
+
+  const scope = assessHubBusinessScope(input.task, message);
+  if (!scope.ok) {
+    return { ok: false, error: scope.error || AI_BUSINESS_SCOPE_REFUSAL };
   }
 
   if (!isSupabaseConfigured()) {
