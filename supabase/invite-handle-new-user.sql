@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 멤버 초대 시 user_metadata.hub_role 을 profiles.role 에 반영
 -- (이미 schema.sql 최신본을 돌린 DB는 생략 가능. 구버전 handle_new_user 만 있을 때 Run)
 -- Supabase SQL Editor에서 실행

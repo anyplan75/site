@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 에니플랜 멤버 허브 — 무대·장비 시뮬레이션
 -- 전제: supabase/projects.sql (is_hub_executive_or_admin, is_hub_project_member)
 -- 준님: SQL Editor에서 Run. SERVICE_ROLE 불필요.

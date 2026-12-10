@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 에니플랜 멤버 허브 — 프로젝트·멤버 배정 (1차)
 -- 이미 schema.sql / admin-rls.sql 을 적용한 DB에 이 파일을 SQL Editor에서 Run 하세요.
 -- 신규 DB는 schema.sql 최신본에 동일 내용이 포함되어 있습니다.

@@ -79,7 +79,7 @@ export async function listHubMembers(): Promise<{
         members: [],
         error:
           error.message.includes("policy") || error.code === "42501"
-            ? "멤버 목록을 읽을 수 없습니다. supabase/admin-rls.sql 을 SQL Editor에서 실행했는지 확인해 주세요."
+            ? "멤버 목록을 읽을 수 없습니다. npm run db:push 로 허브 RLS 마이그레이션을 적용했는지 확인해 주세요."
             : `멤버 목록을 불러오지 못했습니다: ${error.message}`,
       };
     }

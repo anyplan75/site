@@ -63,7 +63,7 @@ export type HubShareItem = {
 };
 
 const SQL_HINT =
-  "supabase/visibility.sql 을 Supabase SQL Editor에서 실행했는지 확인해 주세요.";
+  "공개범위 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용했는지 확인해 주세요.";
 
 type AudienceInput = { type: HubAudienceType; id: string };
 

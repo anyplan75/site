@@ -81,7 +81,7 @@ export type HubSimPlacement = {
 };
 
 const SQL_HINT =
-  "supabase/sim.sql 을 Supabase SQL Editor에서 실행했는지 확인해 주세요. (projects.sql 선행)";
+  "시뮬 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용했는지 확인해 주세요.";
 
 /** 서버용 래퍼 — 배치·규칙으로 설치 목록 생성 */
 export function listLinesFromPlacements(

@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 에니플랜 멤버 허브 — 실문서 테이블 + RLS
 -- 준님: Supabase Dashboard → SQL Editor → New query 에 붙여넣고 Run
 -- SERVICE_ROLE 키 없이, 로그인한 관리자(role=admin) 세션으로 작성·수정합니다.

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   useActionState,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
   startTransition,
@@ -53,9 +52,16 @@ export function HubMessageThread({
 }: HubMessageThreadProps) {
   const router = useRouter();
   const [messages, setMessages] = useState(initialMessages);
+  const [messagesSource, setMessagesSource] = useState(initialMessages);
   const [mockDraft, setMockDraft] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
+
+  // 서버 refresh로 props가 바뀌면 effect 없이 동기화 (eslint set-state-in-effect 회피)
+  if (initialMessages !== messagesSource) {
+    setMessagesSource(initialMessages);
+    setMessages(initialMessages);
+  }
 
   const [sendState, sendAction, sendPending] = useActionState<
     MessageActionState,
@@ -65,14 +71,6 @@ export function HubMessageThread({
     MessageActionState,
     FormData
   >(deleteMessageAction, {});
-
-  const syncFromServer = useEffectEvent((next: HubChannelMessage[]) => {
-    setMessages(next);
-  });
-
-  useEffect(() => {
-    syncFromServer(initialMessages);
-  }, [initialMessages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });

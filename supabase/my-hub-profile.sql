@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 에니플랜 멤버 허브 — 최소 핫픽스 (배너 원인 42501 / 0A000)
 -- Supabase Dashboard → SQL Editor → 전부 붙여넣고 Run (한 번이면 됨)
 -- 프로젝트: nqmbkdxjhnsccdqowwbj

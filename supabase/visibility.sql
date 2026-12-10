@@ -1,3 +1,4 @@
+-- [참고용] 실제 적용은 supabase/migrations + npm run db:push (SQL Editor Run 금지)
 -- 에니플랜 멤버 허브 — 일정·업무 공개 범위 (인원 / 프로젝트 그룹)
 -- 전제: supabase/projects.sql (is_hub_executive_or_admin, is_hub_project_member) 적용됨
 -- 준님: SQL Editor에서 Run. SERVICE_ROLE 불필요.
