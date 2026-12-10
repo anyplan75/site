@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useDeferredValue, useState } from "react";
+import {
+  HubListSearch,
+  matchesHubSearch,
+} from "@/components/hub/HubListSearch";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import {
   createHubProjectAction,
@@ -216,7 +220,17 @@ export function HubProjects({
   const canCreate = canCreateProject(role);
   const [mockProjects, setMockProjects] =
     useState<ProjectListItem[]>(initialProjects);
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const projects = mode === "mock" ? mockProjects : initialProjects;
+  const filtered = projects.filter((p) =>
+    matchesHubSearch(
+      deferredQuery,
+      p.name,
+      p.summary,
+      HUB_PROJECT_STATUS_LABEL[p.status],
+    ),
+  );
 
   return (
     <div className="space-y-8">
@@ -241,6 +255,17 @@ export function HubProjects({
         )}
       </header>
 
+      {projects.length > 0 ? (
+        <HubListSearch
+          value={query}
+          onChange={setQuery}
+          placeholder="이름·요약·상태 검색"
+          label="프로젝트 검색"
+          resultCount={filtered.length}
+          totalCount={projects.length}
+        />
+      ) : null}
+
       {loadError ? (
         <p className="rounded-md border border-line bg-bg-elevated px-4 py-3 text-sm text-red-400">
           {loadError}
@@ -252,9 +277,11 @@ export function HubProjects({
           표시할 프로젝트가 없습니다.
           {canCreate ? " 아래에서 새 프로젝트를 만들어 보세요." : null}
         </p>
+      ) : filtered.length === 0 ? (
+        <p className="text-sm text-fg-muted">검색 결과가 없습니다.</p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
-          {projects.map((p) => (
+          {filtered.map((p) => (
             <li key={p.id} className="py-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-1">

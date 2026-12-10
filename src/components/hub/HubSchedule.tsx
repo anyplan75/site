@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
+import {
+  HubListSearch,
+  matchesHubSearch,
+} from "@/components/hub/HubListSearch";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import {
   HubShareVisibility,
@@ -135,19 +139,38 @@ export function HubSchedule({
   const [view, setView] = useState<ViewMode>("month");
   const [selectedDay, setSelectedDay] = useState<string | null>(todayKey);
   const [focusDay, setFocusDay] = useState(todayKey);
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
 
   const now = seoulParts();
   const [cursorYear, setCursorYear] = useState(now.year);
   const [cursorMonth, setCursorMonth] = useState(now.month - 1);
 
+  const filteredItems = useMemo(
+    () =>
+      items.filter((item) =>
+        matchesHubSearch(
+          deferredQuery,
+          item.title,
+          item.body,
+          item.whenLabel,
+          item.place,
+          HUB_SHARE_KIND_LABEL[item.kind],
+          item.status,
+          ...item.audiences.map((a) => a.label),
+        ),
+      ),
+    [items, deferredQuery],
+  );
+
   const datedItems = useMemo(
     () =>
-      items
+      filteredItems
         .map((item) => ({ item, dayKey: dayKeyFromWhenLabel(item.whenLabel) }))
         .filter(
           (x): x is { item: ShareItemView; dayKey: string } => x.dayKey !== null,
         ),
-    [items],
+    [filteredItems],
   );
 
   const byDay = useMemo(() => {
@@ -163,7 +186,7 @@ export function HubSchedule({
   const monthCells = buildMonthCells(cursorYear, cursorMonth);
   const weekKeys = weekKeysForDay(focusDay);
 
-  const undatedCount = items.length - datedItems.length;
+  const undatedCount = filteredItems.length - datedItems.length;
 
   function shiftMonth(delta: number) {
     const d = new Date(Date.UTC(cursorYear, cursorMonth + delta, 1, 12));
@@ -222,6 +245,17 @@ export function HubSchedule({
           </p>
         ) : null}
       </header>
+
+      {items.length > 0 ? (
+        <HubListSearch
+          value={query}
+          onChange={setQuery}
+          placeholder="제목·장소·날짜·공개대상 검색"
+          label="일정·업무 검색"
+          resultCount={filteredItems.length}
+          totalCount={items.length}
+        />
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
@@ -458,7 +492,7 @@ export function HubSchedule({
       {view === "list" ? (
         <HubShareVisibility
           mode={mode}
-          items={items}
+          items={filteredItems}
           members={members}
           projects={projects}
           loadError={loadError}
@@ -469,7 +503,7 @@ export function HubSchedule({
         <div className="border-t border-line pt-8">
           <HubShareVisibility
             mode={mode}
-            items={items}
+            items={filteredItems}
             members={members}
             projects={projects}
             loadError={null}
