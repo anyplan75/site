@@ -7,6 +7,7 @@ import {
   listRecentAiTurns,
 } from "@/lib/hub/ai-assistant";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { listAssignableMembers, listHubProjects } from "@/lib/hub/projects";
 import { canEditProject } from "@/lib/hub/roles";
 import { isAiTask, type AiTask } from "@/lib/hub/ai-shared";
 
@@ -36,16 +37,32 @@ export default async function HubAssistantPage({ searchParams }: PageProps) {
   let activeTask: AiTask = "chat";
   const requestedThread = (params.thread ?? "").trim() || null;
   let activeThreadId: string | null = null;
+  let scheduleMembers: Awaited<
+    ReturnType<typeof listAssignableMembers>
+  >["members"] = [];
+  let scheduleProjects: { id: string; name: string }[] = [];
 
   if (session.signedIn) {
-    const [turnsResult, threadsResult] = await Promise.all([
-      listRecentAiTurns(12),
-      listAiThreads(24),
-    ]);
+    const [turnsResult, threadsResult, membersResult, projectsResult] =
+      await Promise.all([
+        listRecentAiTurns(12),
+        listAiThreads(24),
+        canRegisterSchedule
+          ? listAssignableMembers()
+          : Promise.resolve({ members: [], error: undefined as string | undefined }),
+        canRegisterSchedule
+          ? listHubProjects()
+          : Promise.resolve({ projects: [], error: undefined as string | undefined }),
+      ]);
     turns = turnsResult.turns;
     turnsError = turnsResult.error ?? null;
     threads = threadsResult.threads;
     threadsError = threadsResult.error ?? null;
+    scheduleMembers = membersResult.members;
+    scheduleProjects = projectsResult.projects.map((p) => ({
+      id: p.id,
+      name: p.name,
+    }));
 
     if (requestedThread) {
       const detail = await getAiThread(requestedThread);
@@ -77,6 +94,9 @@ export default async function HubAssistantPage({ searchParams }: PageProps) {
       activeThreadId={activeThreadId}
       messages={messages}
       activeTask={isAiTask(activeTask) ? activeTask : "chat"}
+      currentUserId={session.userId}
+      scheduleMembers={scheduleMembers}
+      scheduleProjects={scheduleProjects}
     />
   );
 }

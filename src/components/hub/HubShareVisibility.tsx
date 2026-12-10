@@ -62,7 +62,7 @@ type HubShareVisibilityProps = {
   description?: string;
 };
 
-function AudienceCheckboxes({
+export function AudienceCheckboxes({
   members,
   projects,
   selectedProfiles,

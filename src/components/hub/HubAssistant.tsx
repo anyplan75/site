@@ -20,6 +20,11 @@ import {
   registerAiScheduleAction,
   type AssistantFormState,
 } from "@/app/hub/assistant/actions";
+import {
+  AudienceCheckboxes,
+  type PickerMember,
+  type PickerProject,
+} from "@/components/hub/HubShareVisibility";
 
 type HubAssistantProps = {
   configured: boolean;
@@ -34,6 +39,9 @@ type HubAssistantProps = {
   activeThreadId: string | null;
   messages: AiChatMessage[];
   activeTask: AiTask;
+  currentUserId?: string | null;
+  scheduleMembers?: PickerMember[];
+  scheduleProjects?: PickerProject[];
 };
 
 const QUICK: { task: AiTask; prompt: string; label: string }[] = [
@@ -71,14 +79,34 @@ function formatWhen(iso: string) {
 function ScheduleRegisterButtons({
   candidates,
   enabled,
+  currentUserId,
+  members,
+  projects,
 }: {
   candidates: AiScheduleCandidate[];
   enabled: boolean;
+  currentUserId: string | null;
+  members: PickerMember[];
+  projects: PickerProject[];
 }) {
   const [state, formAction, pending] = useActionState(
     registerAiScheduleAction,
     {},
   );
+  const [profiles, setProfiles] = useState<Set<string>>(
+    () => new Set(currentUserId ? [currentUserId] : []),
+  );
+  const [projectGroups, setProjectGroups] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [linkedProjectId, setLinkedProjectId] = useState("");
+
+  function toggle(set: Set<string>, id: string) {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  }
 
   if (!enabled || candidates.length === 0) return null;
 
@@ -86,9 +114,55 @@ function ScheduleRegisterButtons({
     <div className="space-y-3 border-t border-line pt-4">
       <p className="text-sm text-fg">일정·업무로 바로 등록</p>
       <p className="text-xs text-fg-muted">
-        공개 대상은 본인으로 저장됩니다. 필요하면 일정 화면에서 범위를
-        바꾸세요.
+        아래 공개 대상·연결 프로젝트를 고른 뒤 「등록」하세요. 대상을 비우면
+        본인만 저장됩니다.
       </p>
+      <div className="space-y-3 rounded-md border border-line bg-bg-elevated/40 p-3">
+        <AudienceCheckboxes
+          members={members}
+          projects={projects}
+          selectedProfiles={profiles}
+          selectedProjects={projectGroups}
+          onToggleProfile={(id) => setProfiles((s) => toggle(s, id))}
+          onToggleProject={(id) => setProjectGroups((s) => toggle(s, id))}
+        />
+        <label className="block space-y-1.5 text-sm text-fg">
+          <span className="text-fg-muted">연결 프로젝트 (선택)</span>
+          <select
+            value={linkedProjectId}
+            onChange={(e) => setLinkedProjectId(e.target.value)}
+            className="w-full rounded-md border border-line bg-bg px-3 py-2 text-sm text-fg"
+          >
+            <option value="">연결 없음</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setProfiles(new Set(currentUserId ? [currentUserId] : []))
+            }
+            className="rounded-md border border-line px-2.5 py-1 text-xs text-fg-muted transition-opacity hover:opacity-80"
+          >
+            본인만
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setProfiles(new Set());
+              setProjectGroups(new Set());
+            }}
+            className="rounded-md border border-line px-2.5 py-1 text-xs text-fg-muted transition-opacity hover:opacity-80"
+          >
+            선택 해제
+          </button>
+        </div>
+      </div>
       <ul className="space-y-2">
         {candidates.map((c, idx) => (
           <li
@@ -109,6 +183,20 @@ function ScheduleRegisterButtons({
               <input type="hidden" name="place" value={c.place} />
               <input type="hidden" name="body" value={c.body} />
               <input type="hidden" name="kind" value={c.kind} />
+              {linkedProjectId ? (
+                <input type="hidden" name="projectId" value={linkedProjectId} />
+              ) : null}
+              {[...profiles].map((id) => (
+                <input key={`p-${id}`} type="hidden" name="profileIds" value={id} />
+              ))}
+              {[...projectGroups].map((id) => (
+                <input
+                  key={`g-${id}`}
+                  type="hidden"
+                  name="projectGroupIds"
+                  value={id}
+                />
+              ))}
               <button
                 type="submit"
                 disabled={pending}
@@ -150,6 +238,9 @@ export function HubAssistant({
   activeThreadId,
   messages,
   activeTask,
+  currentUserId = null,
+  scheduleMembers = [],
+  scheduleProjects = [],
 }: HubAssistantProps) {
   const router = useRouter();
   const [task, setTask] = useState<AiTask>(activeTask);
@@ -313,6 +404,9 @@ export function HubAssistant({
                 <ScheduleRegisterButtons
                   candidates={displayCandidates}
                   enabled={canRegisterSchedule}
+                  currentUserId={currentUserId}
+                  members={scheduleMembers}
+                  projects={scheduleProjects}
                 />
               </div>
             ) : null}
@@ -320,6 +414,9 @@ export function HubAssistant({
               <ScheduleRegisterButtons
                 candidates={displayCandidates}
                 enabled={canRegisterSchedule}
+                currentUserId={currentUserId}
+                members={scheduleMembers}
+                projects={scheduleProjects}
               />
             ) : null}
           </section>
