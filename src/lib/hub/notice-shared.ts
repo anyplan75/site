@@ -40,6 +40,32 @@ export function isNoticeAudience(value: string): value is NoticeAudience {
   return (NOTICE_AUDIENCES as readonly string[]).includes(value);
 }
 
+/**
+ * AI 초안·URL 쿼리 등에서 공개 대상 힌트를 해석합니다.
+ * 코드값(all/internal/partner)과 한글 라벨(전체/사내/파트너)을 모두 받습니다.
+ */
+export function parseNoticeAudienceHint(
+  raw: string | null | undefined,
+): NoticeAudience | null {
+  const text = (raw ?? "").trim().toLowerCase();
+  if (!text) return null;
+  if (isNoticeAudience(text)) return text;
+
+  const ko = (raw ?? "").trim();
+  if (/^(전체|모두|전원|all\b)/i.test(ko) || ko.includes("전체")) return "all";
+  if (
+    /^(사내|내부|멤버|직원|internal\b)/i.test(ko) ||
+    ko.includes("사내") ||
+    ko.includes("내부")
+  ) {
+    return "internal";
+  }
+  if (/^(파트너|partner\b)/i.test(ko) || ko.includes("파트너")) {
+    return "partner";
+  }
+  return null;
+}
+
 function dummyToRecord(n: HubNoticeDummy): HubNoticeRecord {
   return {
     id: n.id,

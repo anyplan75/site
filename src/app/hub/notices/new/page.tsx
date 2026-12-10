@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HubNoticeForm } from "@/components/hub/HubNoticeForm";
+import {
+  NOTICE_AUDIENCE_LABEL,
+  parseNoticeAudienceHint,
+} from "@/lib/hub/notice-shared";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
 type PageProps = {
-  searchParams: Promise<{ title?: string; body?: string }>;
+  searchParams: Promise<{ title?: string; body?: string; audience?: string }>;
 };
 
 export default async function HubNoticeNewPage({ searchParams }: PageProps) {
@@ -21,7 +25,8 @@ export default async function HubNoticeNewPage({ searchParams }: PageProps) {
 
   const draftTitle = (params.title ?? "").slice(0, 200);
   const draftBody = (params.body ?? "").slice(0, 8000);
-  const fromAssistant = Boolean(draftTitle || draftBody);
+  const draftAudience = parseNoticeAudienceHint(params.audience);
+  const fromAssistant = Boolean(draftTitle || draftBody || draftAudience);
 
   return (
     <div className="space-y-8">
@@ -38,7 +43,11 @@ export default async function HubNoticeNewPage({ searchParams }: PageProps) {
         <p className="max-w-xl text-sm text-fg-muted">
           관리자 세션으로 저장됩니다. SERVICE_ROLE 키는 쓰지 않습니다.
           {fromAssistant
-            ? " AI 비서가 채운 초안을 검토한 뒤 저장하세요."
+            ? ` AI 비서가 채운 초안을 검토한 뒤 저장하세요.${
+                draftAudience
+                  ? ` 권장 공개 대상: ${NOTICE_AUDIENCE_LABEL[draftAudience]}.`
+                  : ""
+              }`
             : null}
         </p>
       </header>
@@ -46,6 +55,7 @@ export default async function HubNoticeNewPage({ searchParams }: PageProps) {
         mode="create"
         draftTitle={draftTitle}
         draftBody={draftBody}
+        draftAudience={draftAudience}
       />
     </div>
   );

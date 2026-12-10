@@ -15,7 +15,12 @@ import {
 } from "@/app/hub/notices/actions";
 
 type HubNoticeFormProps =
-  | { mode: "create"; draftTitle?: string; draftBody?: string }
+  | {
+      mode: "create";
+      draftTitle?: string;
+      draftBody?: string;
+      draftAudience?: NoticeAudience | null;
+    }
   | { mode: "edit"; notice: HubNoticeRecord };
 
 function toDateInputValue(isoOrDate: string): string {
@@ -41,7 +46,10 @@ export function HubNoticeForm(props: HubNoticeFormProps) {
     !isEdit && props.mode === "create" ? (props.draftTitle ?? "") : "";
   const draftBody =
     !isEdit && props.mode === "create" ? (props.draftBody ?? "") : "";
-  const defaultAudience: NoticeAudience = notice?.audience ?? "internal";
+  const draftAudience =
+    !isEdit && props.mode === "create" ? (props.draftAudience ?? null) : null;
+  const defaultAudience: NoticeAudience =
+    notice?.audience ?? draftAudience ?? "internal";
   const defaultPublished = notice
     ? toDateInputValue(notice.publishedAt || notice.date)
     : toDateInputValue(new Date().toISOString());
