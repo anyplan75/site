@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  HubListSearch,
+  matchesHubSearch,
+} from "@/components/hub/HubListSearch";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import {
   NOTICE_AUDIENCE_LABEL,
@@ -25,6 +29,8 @@ export function HubNotices({
   const { role } = useHubRole();
   const router = useRouter();
   const allowed = canSeeNotices(role);
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
 
   useEffect(() => {
     if (!allowed) router.replace("/hub");
@@ -36,12 +42,20 @@ export function HubNotices({
     );
   }
 
-  const list =
+  const roleList =
     mode === "mock" && role === "partner"
       ? notices.filter(
           (n) => n.audience === "all" || n.audience === "partner",
         )
       : notices;
+  const list = roleList.filter((n) =>
+    matchesHubSearch(
+      deferredQuery,
+      n.title,
+      n.body,
+      NOTICE_AUDIENCE_LABEL[n.audience],
+    ),
+  );
 
   return (
     <div className="space-y-8">
@@ -73,6 +87,17 @@ export function HubNotices({
         </div>
       </header>
 
+      {roleList.length > 0 ? (
+        <HubListSearch
+          value={query}
+          onChange={setQuery}
+          placeholder="제목·본문·공개대상 검색"
+          label="공지 검색"
+          resultCount={list.length}
+          totalCount={roleList.length}
+        />
+      ) : null}
+
       {loadError ? (
         <p className="text-sm text-red-400" role="alert">
           {loadError}
@@ -80,7 +105,11 @@ export function HubNotices({
       ) : null}
 
       {list.length === 0 && !loadError ? (
-        <p className="text-sm text-fg-muted">등록된 공지가 없습니다.</p>
+        <p className="text-sm text-fg-muted">
+          {roleList.length === 0
+            ? "등록된 공지가 없습니다."
+            : "검색 결과가 없습니다."}
+        </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
           {list.map((n) => (
