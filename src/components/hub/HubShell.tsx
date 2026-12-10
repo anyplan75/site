@@ -38,7 +38,13 @@ const MOBILE_TAB: { section: HubSection; href: string; label: string }[] = [
   { section: "projects", href: "/hub/projects", label: "프로젝트" },
 ];
 
-function HubChrome({ children }: { children: ReactNode }) {
+function HubChrome({
+  children,
+  unreadMessages = 0,
+}: {
+  children: ReactNode;
+  unreadMessages?: number;
+}) {
   const pathname = usePathname();
   const {
     role,
@@ -54,6 +60,8 @@ function HubChrome({ children }: { children: ReactNode }) {
   const mobileTabs = MOBILE_TAB.filter((item) => allowed.has(item.section));
   const isAuth = mode === "authenticated";
   const isMessagesRoute = pathname.startsWith("/hub/messages");
+  const unreadLabel =
+    unreadMessages > 99 ? "99+" : unreadMessages > 0 ? String(unreadMessages) : "";
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-bg text-fg">
@@ -130,17 +138,24 @@ function HubChrome({ children }: { children: ReactNode }) {
                 item.href === "/hub"
                   ? pathname === "/hub"
                   : pathname.startsWith(item.href);
+              const showUnread =
+                item.section === "messages" && Boolean(unreadLabel);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
                     active
                       ? "bg-accent-soft text-accent"
                       : "text-fg-muted hover:text-fg"
                   }`}
                 >
                   {item.label}
+                  {showUnread ? (
+                    <span className="rounded bg-accent/20 px-1 text-[10px] font-medium text-accent">
+                      {unreadLabel}
+                    </span>
+                  ) : null}
                 </Link>
               );
             })}
@@ -211,15 +226,22 @@ function HubChrome({ children }: { children: ReactNode }) {
               item.href === "/hub"
                 ? pathname === "/hub"
                 : pathname.startsWith(item.href);
+            const showUnread =
+              item.section === "messages" && Boolean(unreadLabel);
             return (
               <li key={item.href} className="flex-1">
                 <Link
                   href={item.href}
-                  className={`flex min-h-12 flex-col items-center justify-center text-xs transition-colors ${
+                  className={`relative flex min-h-12 flex-col items-center justify-center text-xs transition-colors ${
                     active ? "text-accent" : "text-fg-muted"
                   }`}
                 >
                   {item.label}
+                  {showUnread ? (
+                    <span className="absolute right-1/2 top-1 translate-x-4 rounded bg-accent px-1 text-[9px] font-medium text-bg">
+                      {unreadLabel}
+                    </span>
+                  ) : null}
                 </Link>
               </li>
             );
@@ -244,6 +266,7 @@ type HubShellProps = {
   authConfigured?: boolean;
   roleSource?: HubRoleSource;
   roleReadError?: string | null;
+  unreadMessages?: number;
 };
 
 export function HubShell({
@@ -255,6 +278,7 @@ export function HubShell({
   authConfigured = false,
   roleSource = "none",
   roleReadError = null,
+  unreadMessages = 0,
 }: HubShellProps) {
   return (
     <HubRoleProvider
@@ -266,7 +290,7 @@ export function HubShell({
       roleSource={roleSource}
       roleReadError={roleReadError}
     >
-      <HubChrome>{children}</HubChrome>
+      <HubChrome unreadMessages={unreadMessages}>{children}</HubChrome>
     </HubRoleProvider>
   );
 }

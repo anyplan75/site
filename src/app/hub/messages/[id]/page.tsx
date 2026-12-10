@@ -6,7 +6,7 @@ import {
   HUB_MOCK_MESSAGES,
 } from "@/lib/hub/data";
 import { getHubAuthSession } from "@/lib/hub/profile";
-import { getChannelThread } from "@/lib/hub/messages";
+import { getChannelThread, markChannelRead } from "@/lib/hub/messages";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -37,6 +37,9 @@ export default async function HubMessageThreadPage({ params }: PageProps) {
         />
       );
     }
+
+    // 스레드를 열면 읽음 처리 (실패해도 화면은 표시)
+    await markChannelRead(channelId);
 
     return (
       <HubMessageThread

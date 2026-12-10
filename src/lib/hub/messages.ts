@@ -40,6 +40,8 @@ export type HubChannelSummary = {
   preview: string | null;
   peerLabel: string;
   memberCount: number;
+  /** 내가 안 읽은 메시지 수 (본인 작성 제외) */
+  unreadCount: number;
 };
 
 export type HubChannelMessage = {
@@ -157,6 +159,7 @@ export async function listMyChannels(): Promise<{
         updated_at,
         hub_channel_members (
           profile_id,
+          last_read_at,
           profiles ( display_name, email )
         )
       `,
@@ -179,21 +182,46 @@ export async function listMyChannels(): Promise<{
     );
 
     const previewByChannel = new Map<string, string>();
+    const unreadByChannel = new Map<string, number>();
     if (channelIds.length > 0) {
       const { data: recentMsgs } = await supabase
         .from("hub_messages")
-        .select("channel_id, body, created_at")
+        .select("channel_id, body, created_at, created_by")
         .in("channel_id", channelIds)
         .order("created_at", { ascending: false })
-        .limit(Math.min(channelIds.length * 3, 120));
+        .limit(Math.min(channelIds.length * 40, 800));
+
+      const myReadAt = new Map<string, string | null>();
+      for (const row of data ?? []) {
+        const r = row as {
+          id: string;
+          hub_channel_members?:
+            | { profile_id: string; last_read_at: string | null }[]
+            | null;
+        };
+        const mine = (r.hub_channel_members ?? []).find(
+          (m) => m.profile_id === me,
+        );
+        myReadAt.set(r.id, mine?.last_read_at ?? null);
+      }
 
       for (const msg of recentMsgs ?? []) {
         const m = msg as {
           channel_id: string;
           body: string;
+          created_at: string;
+          created_by: string | null;
         };
         if (!previewByChannel.has(m.channel_id)) {
           previewByChannel.set(m.channel_id, m.body);
+        }
+        if (m.created_by === me) continue;
+        const readAt = myReadAt.get(m.channel_id);
+        if (!readAt || m.created_at > readAt) {
+          unreadByChannel.set(
+            m.channel_id,
+            (unreadByChannel.get(m.channel_id) ?? 0) + 1,
+          );
         }
       }
     }
@@ -207,6 +235,7 @@ export async function listMyChannels(): Promise<{
         hub_channel_members?:
           | {
               profile_id: string;
+              last_read_at?: string | null;
               profiles:
                 | { display_name: string | null; email: string | null }
                 | { display_name: string | null; email: string | null }[]
@@ -240,6 +269,7 @@ export async function listMyChannels(): Promise<{
         preview: previewByChannel.get(r.id) ?? null,
         peerLabel,
         memberCount,
+        unreadCount: unreadByChannel.get(r.id) ?? 0,
       };
     });
 
@@ -504,6 +534,56 @@ export async function createGroupChannel(
   }
 }
 
+/** 채널을 읽음으로 표시 (last_read_at = now). */
+export async function markChannelRead(
+  channelId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!channelId) return { ok: false, error: "대화를 찾을 수 없습니다." };
+  if (!isSupabaseConfigured()) {
+    return { ok: false, error: "Auth가 설정되지 않았습니다." };
+  }
+
+  const session = await getHubAuthSession();
+  if (!session.signedIn) {
+    return { ok: false, error: "로그인이 필요합니다." };
+  }
+
+  try {
+    const supabase = await createBearerClient();
+    const { error } = await supabase.rpc("mark_hub_channel_read", {
+      p_channel_id: channelId,
+    });
+    if (error) {
+      return {
+        ok: false,
+        error:
+          error.code === "42883"
+            ? `읽음 표시를 할 수 없습니다. ${SQL_HINT}`
+            : `읽음 표시 실패: ${error.message}`,
+      };
+    }
+    return { ok: true };
+  } catch (e) {
+    unstable_rethrow(e);
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "읽음 표시에 실패했습니다.",
+    };
+  }
+}
+
+/** 내가 안 읽은 메시지 총합 (모바일 탭 뱃지용). */
+export async function countMyUnreadMessages(): Promise<{
+  total: number;
+  error?: string;
+}> {
+  const { channels, error } = await listMyChannels();
+  if (error) return { total: 0, error };
+  return {
+    total: channels.reduce((sum, ch) => sum + (ch.unreadCount || 0), 0),
+  };
+}
+
 export async function sendChannelMessage(
   channelId: string,
   body: string,
@@ -553,6 +633,20 @@ export async function sendChannelMessage(
       created_by: string | null;
       created_at: string;
     };
+
+    // Web Push (실패해도 전송 성공으로 처리)
+    try {
+      const { notifyChannelMessagePush } = await import("@/lib/hub/push");
+      const author = session.displayName || session.email || "멤버";
+      await notifyChannelMessagePush({
+        channelId,
+        title: author,
+        body: text,
+        url: `/hub/messages/${channelId}`,
+      });
+    } catch {
+      /* ignore */
+    }
 
     return {
       message: {

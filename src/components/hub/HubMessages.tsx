@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import type { HubChannelSummary } from "@/lib/hub/messages";
+import { HubPushEnable } from "@/components/hub/HubPushEnable";
 
 type HubMessagesProps = {
   mode: "mock" | "authenticated";
   channels: HubChannelSummary[];
   loadError?: string | null;
+  pushEnabled?: boolean;
+  vapidPublicKey?: string | null;
 };
 
 function formatWhen(value: string) {
@@ -25,6 +28,8 @@ export function HubMessages({
   mode,
   channels,
   loadError = null,
+  pushEnabled = false,
+  vapidPublicKey = null,
 }: HubMessagesProps) {
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
@@ -35,7 +40,8 @@ export function HubMessages({
             대화
           </h1>
           <p className="max-w-xl text-sm leading-relaxed text-fg-muted">
-            허브 멤버끼리 DM·그룹으로 이야기합니다.
+            허브 멤버끼리 DM·그룹으로 이야기합니다. 안 읽은 메시지는 숫자로
+            표시됩니다.
             {mode === "mock" ? " (미리보기)" : null}
           </p>
         </div>
@@ -46,6 +52,10 @@ export function HubMessages({
           새 대화
         </Link>
       </header>
+
+      {mode === "authenticated" ? (
+        <HubPushEnable enabled={pushEnabled} publicKey={vapidPublicKey} />
+      ) : null}
 
       {loadError ? (
         <p
@@ -82,6 +92,11 @@ export function HubMessages({
                     <span className="text-[11px] uppercase tracking-wide text-fg-muted">
                       {ch.kind === "group" ? "그룹" : "DM"}
                     </span>
+                    {ch.unreadCount > 0 ? (
+                      <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                        {ch.unreadCount > 99 ? "99+" : ch.unreadCount}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="truncate text-sm text-fg-muted">
                     {ch.preview || "메시지가 없습니다."}

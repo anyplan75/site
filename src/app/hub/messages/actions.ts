@@ -6,8 +6,13 @@ import {
   createGroupChannel,
   deleteChannelMessage,
   ensureDmChannel,
+  markChannelRead,
   sendChannelMessage,
 } from "@/lib/hub/messages";
+import {
+  removePushSubscription,
+  savePushSubscription,
+} from "@/lib/hub/push";
 
 export type MessageActionState = {
   error?: string;
@@ -84,5 +89,39 @@ export async function deleteMessageAction(
     revalidatePath(`/hub/messages/${channelId}`);
   }
   revalidatePath("/hub/messages");
+  return { ok: true };
+}
+
+export async function markChannelReadAction(
+  channelId: string,
+): Promise<MessageActionState> {
+  const id = channelId.trim();
+  if (!id) return { error: "대화를 찾을 수 없습니다." };
+
+  const { error } = await markChannelRead(id);
+  if (error) return { error };
+
+  revalidatePath(`/hub/messages/${id}`);
+  revalidatePath("/hub/messages");
+  revalidatePath("/hub");
+  return { ok: true };
+}
+
+export async function savePushSubscriptionAction(input: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent?: string;
+}): Promise<MessageActionState> {
+  const { error } = await savePushSubscription(input);
+  if (error) return { error };
+  return { ok: true };
+}
+
+export async function removePushSubscriptionAction(
+  endpoint: string,
+): Promise<MessageActionState> {
+  const { error } = await removePushSubscription(endpoint);
+  if (error) return { error };
   return { ok: true };
 }
