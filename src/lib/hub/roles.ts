@@ -30,14 +30,40 @@ export type HubSection =
   | "schedule"
   | "projects"
   | "messages"
+  | "assistant"
   | "admin";
 
 /** 역할별 메뉴 노출 */
 export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
-  admin: ["home", "notices", "docs", "schedule", "projects", "messages", "admin"],
-  executive: ["home", "notices", "docs", "schedule", "projects", "messages"],
-  staff: ["home", "notices", "docs", "schedule", "projects", "messages"],
-  partner: ["home", "docs", "schedule", "projects", "messages"],
+  admin: [
+    "home",
+    "notices",
+    "docs",
+    "schedule",
+    "projects",
+    "messages",
+    "assistant",
+    "admin",
+  ],
+  executive: [
+    "home",
+    "notices",
+    "docs",
+    "schedule",
+    "projects",
+    "messages",
+    "assistant",
+  ],
+  staff: [
+    "home",
+    "notices",
+    "docs",
+    "schedule",
+    "projects",
+    "messages",
+    "assistant",
+  ],
+  partner: ["home", "docs", "schedule", "projects", "messages", "assistant"],
 };
 
 /** 역할별 쓰기(게시·업로드 안내) 가능 여부 — UI 표시용 */

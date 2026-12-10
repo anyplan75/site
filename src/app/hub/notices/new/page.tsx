@@ -3,8 +3,13 @@ import { redirect } from "next/navigation";
 import { HubNoticeForm } from "@/components/hub/HubNoticeForm";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
-export default async function HubNoticeNewPage() {
+type PageProps = {
+  searchParams: Promise<{ title?: string; body?: string }>;
+};
+
+export default async function HubNoticeNewPage({ searchParams }: PageProps) {
   const session = await getHubAuthSession();
+  const params = await searchParams;
 
   if (!session.authConfigured || !session.signedIn) {
     redirect("/login?next=/hub/notices/new");
@@ -13,6 +18,10 @@ export default async function HubNoticeNewPage() {
   if (session.role !== "admin") {
     redirect("/hub/notices");
   }
+
+  const draftTitle = (params.title ?? "").slice(0, 200);
+  const draftBody = (params.body ?? "").slice(0, 8000);
+  const fromAssistant = Boolean(draftTitle || draftBody);
 
   return (
     <div className="space-y-8">
@@ -28,9 +37,16 @@ export default async function HubNoticeNewPage() {
         </h1>
         <p className="max-w-xl text-sm text-fg-muted">
           관리자 세션으로 저장됩니다. SERVICE_ROLE 키는 쓰지 않습니다.
+          {fromAssistant
+            ? " AI 비서가 채운 초안을 검토한 뒤 저장하세요."
+            : null}
         </p>
       </header>
-      <HubNoticeForm mode="create" />
+      <HubNoticeForm
+        mode="create"
+        draftTitle={draftTitle}
+        draftBody={draftBody}
+      />
     </div>
   );
 }
