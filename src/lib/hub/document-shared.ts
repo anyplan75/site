@@ -21,7 +21,7 @@ export type DocumentSourceType = (typeof DOCUMENT_SOURCE_TYPES)[number];
 
 export const DOCUMENT_SOURCE_LABEL: Record<DocumentSourceType, string> = {
   link: "웹 링크",
-  file: "파일 링크",
+  file: "파일",
 };
 
 export type HubDocumentRecord = {
@@ -31,7 +31,18 @@ export type HubDocumentRecord = {
   category: string;
   visibility: HubVisibility;
   sourceType: DocumentSourceType;
+  /** 외부 링크(웹·Drive 등). Storage 파일이면 보통 비움 */
   url: string;
+  /** Storage 객체 경로. 있으면 상세에서 서명 URL로 연다 */
+  storagePath: string;
+  fileName: string;
+  mimeType: string;
+  byteSize: number | null;
+  /**
+   * 실제로 열 주소.
+   * Storage면 서명 URL, 아니면 외부 url.
+   */
+  openUrl: string;
   /** YYYY-MM-DD (목록·홈 표시용) */
   updated: string;
   updatedAt: string;
@@ -45,6 +56,12 @@ export type DocumentInput = {
   visibility: HubVisibility;
   sourceType: DocumentSourceType;
   url: string;
+  storagePath?: string;
+  fileName?: string;
+  mimeType?: string;
+  byteSize?: number | null;
+  /** 수정 시 기존 Storage 파일을 지울지 */
+  clearStorage?: boolean;
 };
 
 export function isHubVisibility(value: string): value is HubVisibility {
@@ -66,6 +83,11 @@ function dummyToRecord(d: HubDocDummy): HubDocumentRecord {
     visibility: d.forPartner ? "all" : "internal",
     sourceType: "link",
     url: "",
+    storagePath: "",
+    fileName: "",
+    mimeType: "",
+    byteSize: null,
+    openUrl: "",
     updated: d.updated,
     updatedAt: `${d.updated}T00:00:00.000Z`,
     createdAt: `${d.updated}T00:00:00.000Z`,

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   DOCUMENT_SOURCE_LABEL,
   DOCUMENT_SOURCE_TYPES,
@@ -11,6 +11,7 @@ import {
   type HubDocumentRecord,
   type HubVisibility,
 } from "@/lib/hub/document-shared";
+import { HUB_DOCS_MAX_BYTES } from "@/lib/hub/doc-storage";
 import {
   createHubDocumentAction,
   updateHubDocumentAction,
@@ -20,6 +21,13 @@ import {
 type HubDocumentFormProps =
   | { mode: "create" }
   | { mode: "edit"; document: HubDocumentRecord };
+
+function formatBytes(n: number | null): string {
+  if (n == null || !Number.isFinite(n) || n <= 0) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function HubDocumentForm(props: HubDocumentFormProps) {
   const isEdit = props.mode === "edit";
@@ -32,10 +40,18 @@ export function HubDocumentForm(props: HubDocumentFormProps) {
   const doc = isEdit ? props.document : null;
   const defaultVisibility: HubVisibility = doc?.visibility ?? "internal";
   const defaultSource: DocumentSourceType = doc?.sourceType ?? "link";
+  const [sourceType, setSourceType] =
+    useState<DocumentSourceType>(defaultSource);
+  const [clearStorage, setClearStorage] = useState(false);
+  const hasStoredFile = Boolean(doc?.storagePath) && !clearStorage;
+  const maxMb = Math.round(HUB_DOCS_MAX_BYTES / (1024 * 1024));
 
   return (
     <form action={formAction} className="mx-auto max-w-2xl space-y-6">
       {isEdit ? <input type="hidden" name="id" value={doc!.id} /> : null}
+      {clearStorage ? (
+        <input type="hidden" name="clearStorage" value="1" />
+      ) : null}
 
       <div className="space-y-2">
         <label htmlFor="doc-title" className="block text-sm text-fg">
@@ -110,7 +126,10 @@ export function HubDocumentForm(props: HubDocumentFormProps) {
           <select
             id="doc-source"
             name="sourceType"
-            defaultValue={defaultSource}
+            value={sourceType}
+            onChange={(e) =>
+              setSourceType(e.target.value as DocumentSourceType)
+            }
             className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
           >
             {DOCUMENT_SOURCE_TYPES.map((t) => (
@@ -119,26 +138,81 @@ export function HubDocumentForm(props: HubDocumentFormProps) {
               </option>
             ))}
           </select>
-          <p className="text-xs text-fg-muted">
-            Drive·Storage 업로드는 후속입니다. 지금은 열 수 있는 주소를
-            넣어 주세요.
-          </p>
         </div>
 
-        <div className="space-y-2">
-          <label htmlFor="doc-url" className="block text-sm text-fg">
-            주소 (선택)
-          </label>
-          <input
-            id="doc-url"
-            name="url"
-            type="url"
-            defaultValue={doc?.url ?? ""}
-            maxLength={2000}
-            className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
-            placeholder="https://…"
-          />
-        </div>
+        {sourceType === "link" ? (
+          <div className="space-y-2">
+            <label htmlFor="doc-url" className="block text-sm text-fg">
+              웹 주소 (선택)
+            </label>
+            <input
+              id="doc-url"
+              name="url"
+              type="url"
+              defaultValue={doc?.url ?? ""}
+              maxLength={2000}
+              className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+              placeholder="https://…"
+            />
+          </div>
+        ) : (
+          <div className="space-y-2 sm:col-span-2">
+            <label htmlFor="doc-file" className="block text-sm text-fg">
+              파일 업로드
+            </label>
+            {hasStoredFile ? (
+              <div className="rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg">
+                <p>
+                  현재 파일:{" "}
+                  <span className="text-accent">
+                    {doc!.fileName || "저장된 파일"}
+                  </span>
+                  {doc!.byteSize ? (
+                    <span className="text-fg-muted">
+                      {" "}
+                      ({formatBytes(doc!.byteSize)})
+                    </span>
+                  ) : null}
+                </p>
+                <button
+                  type="button"
+                  className="mt-2 text-xs text-fg-muted underline-offset-2 hover:underline"
+                  onClick={() => setClearStorage(true)}
+                >
+                  저장된 파일 제거
+                </button>
+              </div>
+            ) : null}
+            <input
+              id="doc-file"
+              name="file"
+              type="file"
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt,.csv,.jpg,.jpeg,.png,.webp,.gif,.mp4,.mp3,.wav,application/pdf,image/*,text/plain,text/csv"
+              className="block w-full text-sm text-fg file:mr-3 file:rounded-md file:border file:border-line file:bg-bg-elevated file:px-3 file:py-1.5 file:text-sm file:text-fg"
+            />
+            <p className="text-xs text-fg-muted">
+              PDF·Office·이미지·ZIP 등, 최대 {maxMb}MB. 새 파일을 고르면 기존
+              Storage 파일을 교체합니다.
+            </p>
+            <div className="space-y-2 pt-2">
+              <label htmlFor="doc-url-file" className="block text-sm text-fg">
+                또는 외부 파일 주소 (선택)
+              </label>
+              <input
+                id="doc-url-file"
+                name="url"
+                type="url"
+                defaultValue={doc?.url ?? ""}
+                maxLength={2000}
+                className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+                placeholder="https://drive.google.com/…"
+              />
+              <p className="text-xs text-fg-muted">
+                Google Drive 등 외부 공유 링크를 쓸 때도 여기에 넣습니다.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {state.error ? (

@@ -11,6 +11,7 @@ import {
   isDocumentSourceType,
   isHubVisibility,
 } from "@/lib/hub/document-shared";
+import { readOptionalUploadFile } from "@/lib/hub/doc-storage";
 
 export type DocumentFormState = {
   ok?: boolean;
@@ -24,6 +25,7 @@ function readDocumentFields(formData: FormData) {
   const visibilityRaw = String(formData.get("visibility") ?? "internal").trim();
   const sourceTypeRaw = String(formData.get("sourceType") ?? "link").trim();
   const url = String(formData.get("url") ?? "");
+  const clearStorage = String(formData.get("clearStorage") ?? "") === "1";
 
   if (!isHubVisibility(visibilityRaw)) {
     return { error: "올바른 공개 범위를 선택해 주세요." } as const;
@@ -39,6 +41,7 @@ function readDocumentFields(formData: FormData) {
     visibility: visibilityRaw,
     sourceType: sourceTypeRaw,
     url,
+    clearStorage,
   } as const;
 }
 
@@ -52,7 +55,8 @@ export async function createHubDocumentAction(
     return { ok: false, error: fields.error };
   }
 
-  const result = await createHubDocument(fields);
+  const file = readOptionalUploadFile(formData, "file");
+  const result = await createHubDocument(fields, file);
   if (!result.ok || !result.id) {
     return { ok: false, error: result.error ?? "저장에 실패했습니다." };
   }
@@ -78,7 +82,15 @@ export async function updateHubDocumentAction(
     return { ok: false, error: fields.error };
   }
 
-  const result = await updateHubDocument(id, fields);
+  const file = readOptionalUploadFile(formData, "file");
+  // 웹 링크로 바꾸면 Storage 첨부는 제거
+  const clearStorage =
+    fields.clearStorage || (fields.sourceType === "link" && !file);
+  const result = await updateHubDocument(
+    id,
+    { ...fields, clearStorage },
+    file,
+  );
   if (!result.ok) {
     return { ok: false, error: result.error ?? "저장에 실패했습니다." };
   }

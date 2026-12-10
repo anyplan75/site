@@ -26,7 +26,7 @@ export default async function HubDocumentNewPage() {
           문서 등록
         </h1>
         <p className="max-w-xl text-sm text-fg-muted">
-          링크나 파일 주소를 등록합니다. Drive 업로드는 후속입니다.
+          웹 링크·Drive 주소, 또는 파일을 직접 업로드해 등록합니다.
         </p>
       </div>
       <HubDocumentForm mode="create" />
