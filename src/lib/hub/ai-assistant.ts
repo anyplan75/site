@@ -15,6 +15,10 @@ import { completeWithBestProvider } from "@/lib/hub/ai-providers";
 import { createShareItem } from "@/lib/hub/visibility";
 import { canEditProject } from "@/lib/hub/roles";
 import {
+  parseNoticeAudienceHint,
+  type NoticeAudience,
+} from "@/lib/hub/notice-shared";
+import {
   AI_BUSINESS_SCOPE_REFUSAL,
   assessHubBusinessScope,
   extractScheduleCandidates,
@@ -63,7 +67,7 @@ const SYSTEM_BASE = `당신은 (주)에니플랜(anyplan.me) 멤버 허브 전�
 function taskInstruction(task: AiTask): string {
   switch (task) {
     case "draft_notice":
-      return "요청을 바탕으로 멤버 허브 공지 초안을 작성하세요. 형식: 제목 / 본문 / 권장 공개범위(전체·사내·파트너). 회사 업무와 무관하면 거절하세요.";
+      return "요청을 바탕으로 멤버 허브 공지 초안을 작성하세요. 반드시 다음 형식으로: 제목: … / 본문: … / 권장 공개범위: 전체|사내|파트너 중 하나. 회사 업무와 무관하면 거절하세요.";
     case "schedule":
       return `요청과 기존 일정을 보고 일정·업무 후보를 제안하세요. 회사·허브 업무와 무관하면 JSON 없이 거절하세요.
 사람 읽기용 설명 뒤에, 반드시 아래 JSON 블록을 붙이세요 (등록 버튼용).
@@ -78,19 +82,27 @@ kind는 schedule(일정) 또는 task(업무). 최대 5개.`;
   }
 }
 
-function extractNoticeDraft(reply: string): { title: string; body: string } | null {
+function extractNoticeDraft(reply: string): {
+  title: string;
+  body: string;
+  audience: NoticeAudience | null;
+} | null {
   const titleMatch =
     reply.match(/제목\s*[:：]\s*(.+)/) ||
     reply.match(/^#\s+(.+)$/m);
   const bodyMatch =
     reply.match(/본문\s*[:：]\s*([\s\S]+?)(?:\n\s*(?:권장|공개)|$)/) ||
     reply.match(/본문\s*[:：]\s*([\s\S]+)/);
+  const audienceMatch =
+    reply.match(/권장\s*공개\s*(?:범위|대상)\s*[:：]\s*([^\n]+)/i) ||
+    reply.match(/공개\s*(?:범위|대상)\s*[:：]\s*([^\n]+)/i);
 
   const title = titleMatch?.[1]?.trim().split("\n")[0]?.slice(0, 120) ?? "";
   let body = bodyMatch?.[1]?.trim() ?? "";
   if (!title && !body) return null;
   if (!body) body = stripScheduleJsonBlock(reply).slice(0, 2000);
-  return { title: title || "공지 초안", body };
+  const audience = parseNoticeAudienceHint(audienceMatch?.[1] ?? "");
+  return { title: title || "공지 초안", body, audience };
 }
 
 function titleFromMessage(message: string, task: AiTask): string {
@@ -506,6 +518,9 @@ export async function askHubAssistant(input: {
         const params = new URLSearchParams();
         params.set("title", draft.title);
         params.set("body", draft.body.slice(0, 1800));
+        if (draft.audience) {
+          params.set("audience", draft.audience);
+        }
         noticeDraftHref = `/hub/notices/new?${params.toString()}`;
       }
     }
