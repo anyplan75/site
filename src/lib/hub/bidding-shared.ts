@@ -145,6 +145,30 @@ export function shortRegionLabel(regionLabel: string): string {
   return regionTabKey(regionLabel) ?? "전국";
 }
 
+/**
+ * 탭/표시용 시·도 키.
+ * 참가제한이 전국이어도 수요·공고기관명에 시·도가 있으면 그걸 씀.
+ */
+export function noticeRegionTabKey(n: {
+  regionLabel: string;
+  dminsttNm?: string;
+  ntceInsttNm?: string;
+}): string | null {
+  return (
+    regionTabKey(n.regionLabel) ??
+    regionTabKey(n.dminsttNm ?? "") ??
+    regionTabKey(n.ntceInsttNm ?? "")
+  );
+}
+
+export function noticeShortRegion(n: {
+  regionLabel: string;
+  dminsttNm?: string;
+  ntceInsttNm?: string;
+}): string {
+  return noticeRegionTabKey(n) ?? "전국";
+}
+
 /** API 지역 문자열 후보 — 판정기준 문구(본사소재지 등)는 버림 */
 export function pickRegionLabel(...candidates: string[]): string {
   for (const c of candidates) {

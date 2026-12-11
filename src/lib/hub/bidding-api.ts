@@ -175,19 +175,25 @@ export function mapApiItem(
 
   const asign = parseAmount(item.asignBdgtAmt);
   const presmpt = parseAmount(item.presmptPrce);
+  const ntceInsttNm = str(item.ntceInsttNm);
+  const dminsttNm = str(item.dminsttNm);
   // rgnLmtBidLocplcJdgmBssNm 은 '본사소재지' 같은 판정기준이 많아 제외
+  // 참가제한이 전국이어도 수요·공고기관명에서 시·도 추론
   const regionFromItem = pickRegionLabel(
     str(item.prtcptLmtRgnNm),
     str(item.jntcontrctDutyRgnNm1),
+    str(item.jntcontrctDutyRgnNm2),
     regionHint,
+    dminsttNm,
+    ntceInsttNm,
   );
 
   return {
     bidNtceNo,
     bidNtceOrd: str(item.bidNtceOrd) || "000",
     title: str(item.bidNtceNm),
-    ntceInsttNm: str(item.ntceInsttNm),
-    dminsttNm: str(item.dminsttNm),
+    ntceInsttNm,
+    dminsttNm,
     regionLabel: regionFromItem || "전국",
     budgetAmount: asign ?? presmpt,
     presmptPrice: presmpt,
