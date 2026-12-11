@@ -479,12 +479,12 @@ export async function markCollectResult(input: {
   ok: boolean;
   message: string;
   useServiceRole?: boolean;
-}): Promise<void> {
+}): Promise<{ ok: boolean; error?: string }> {
   try {
     const client = input.useServiceRole
       ? createServiceRoleSupabaseClient()
       : await createBearerClient();
-    await client.from("hub_bid_settings").upsert(
+    const { error } = await client.from("hub_bid_settings").upsert(
       {
         id: 1,
         last_collect_at: new Date().toISOString(),
@@ -494,8 +494,13 @@ export async function markCollectResult(input: {
       },
       { onConflict: "id" },
     );
-  } catch {
-    // 수집 결과 기록 실패는 본 수집 오류와 별개 — 무시
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "수집 결과 기록 실패",
+    };
   }
 }
 

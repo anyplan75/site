@@ -162,13 +162,20 @@ export async function runBidCollect(options?: {
         : "키워드 없음",
     ].join(" · ");
 
+    async function remember(ok: boolean, message: string): Promise<string> {
+      const marked = await markCollectResult({ ok, message, useServiceRole });
+      if (!marked.ok && marked.error) {
+        return `${message} · 배너기록실패: ${marked.error}`.slice(0, 1000);
+      }
+      return message;
+    }
+
     // upsert 전에 배너 갱신 — 대량 저장 중 타임아웃 돼도 조회 결과는 남김
     if (list.length > 0) {
-      await markCollectResult({
-        ok: true,
-        message: `조회 완료 · API totalCount ${apiTotalCount} · 저장대상 ${list.length}건 저장 중… · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
-        useServiceRole,
-      });
+      await remember(
+        true,
+        `조회 완료 · API totalCount ${apiTotalCount} · 저장대상 ${list.length}건 저장 중… · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
+      );
     }
 
     if (list.length === 0) {
@@ -178,8 +185,10 @@ export async function runBidCollect(options?: {
           : settings.regions.length > 0
             ? " 지역 체크를 모두 해제(전국)한 뒤 설정 저장 → 다시 수집해 보세요."
             : " 조회기간(최대 7일)·키워드·제외어를 확인한 뒤 다시 수집해 보세요.";
-      const message = `수집 0건 · API totalCount ${apiTotalCount} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt} · 제외필터 ${filteredOut}.${tip} (API 키는 등록됨)`;
-      await markCollectResult({ ok: true, message, useServiceRole });
+      const message = await remember(
+        true,
+        `수집 0건 · API totalCount ${apiTotalCount} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt} · 제외필터 ${filteredOut}.${tip} (API 키는 등록됨)`,
+      );
       return {
         ok: true,
         skipped: false,
@@ -195,8 +204,10 @@ export async function runBidCollect(options?: {
 
     const upsert = await upsertCollectedBidItems(list, { useServiceRole });
     if (upsert.error) {
-      const message = `수집 저장 실패: ${upsert.error} · API totalCount ${apiTotalCount}`;
-      await markCollectResult({ ok: false, message, useServiceRole });
+      const message = await remember(
+        false,
+        `수집 저장 실패: ${upsert.error} · API totalCount ${apiTotalCount}`,
+      );
       return {
         ok: false,
         skipped: false,
@@ -210,8 +221,10 @@ export async function runBidCollect(options?: {
       };
     }
 
-    const message = `수집 완료 · API totalCount ${apiTotalCount} · 저장대상 ${list.length}건 · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`;
-    await markCollectResult({ ok: true, message, useServiceRole });
+    const message = await remember(
+      true,
+      `수집 완료 · API totalCount ${apiTotalCount} · 저장대상 ${list.length}건 · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
+    );
     return {
       ok: true,
       skipped: false,
@@ -228,11 +241,19 @@ export async function runBidCollect(options?: {
       e instanceof Error ? e.message : "나라장터 수집 중 오류가 발생했습니다.";
     // 키 값이 메시지에 섞이지 않도록 길이만 가드
     const safe = message.replace(/serviceKey=[^&\s]+/gi, "serviceKey=***");
-    await markCollectResult({ ok: false, message: safe, useServiceRole });
+    const remembered = await markCollectResult({
+      ok: false,
+      message: safe,
+      useServiceRole,
+    });
+    const finalMsg =
+      !remembered.ok && remembered.error
+        ? `${safe} · 배너기록실패: ${remembered.error}`.slice(0, 1000)
+        : safe;
     return {
       ok: false,
       skipped: false,
-      message: safe,
+      message: finalMsg,
       fetched: 0,
       inserted: 0,
       updated: 0,
