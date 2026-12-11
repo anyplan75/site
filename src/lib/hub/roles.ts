@@ -31,6 +31,7 @@ export type HubSection =
   | "projects"
   | "messages"
   | "assistant"
+  | "bidding"
   | "admin";
 
 /** 역할별 메뉴 노출 */
@@ -43,6 +44,7 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
     "projects",
     "messages",
     "assistant",
+    "bidding",
     "admin",
   ],
   executive: [
@@ -53,6 +55,7 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
     "projects",
     "messages",
     "assistant",
+    "bidding",
   ],
   staff: [
     "home",
@@ -62,6 +65,7 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
     "projects",
     "messages",
     "assistant",
+    "bidding",
   ],
   partner: ["home", "docs", "schedule", "projects", "messages", "assistant"],
 };
@@ -90,6 +94,16 @@ export function canSeeNotices(role: HubRole): boolean {
   return HUB_ROLE_SECTIONS[role].includes("notices");
 }
 
+/** 나라장터 입찰 메뉴 — 사내(관리자·임원·사원), 파트너 제외 */
+export function canAccessBidding(role: HubRole): boolean {
+  return HUB_ROLE_SECTIONS[role].includes("bidding");
+}
+
+/** 입찰 수집·설정 변경 — 관리자만 */
+export function canManageBiddingCollect(role: HubRole): boolean {
+  return role === "admin";
+}
+
 export function roleBlurb(role: HubRole): string {
   switch (role) {
     case "admin":
@@ -97,8 +111,8 @@ export function roleBlurb(role: HubRole): string {
     case "executive":
       return "공지·진행·메시지와 프로젝트 정보·멤버 배정을 확인·수정할 수 있습니다.";
     case "staff":
-      return "일상 업무에 쓰는 공지·문서·일정·메시지와 본인이 속한 프로젝트를 확인합니다.";
+      return "일상 업무에 쓰는 공지·문서·일정·입찰·메시지와 본인이 속한 프로젝트를 확인합니다.";
     case "partner":
-      return "협력에 필요한 문서·일정·메시지와 배정된 프로젝트를 봅니다. 사내 전체 공지 메뉴는 열리지 않습니다.";
+      return "협력에 필요한 문서·일정·메시지와 배정된 프로젝트를 봅니다. 사내 전체 공지·입찰 메뉴는 열리지 않습니다.";
   }
 }

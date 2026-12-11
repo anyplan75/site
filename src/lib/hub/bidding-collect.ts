@@ -1,0 +1,195 @@
+/**
+ * 나라장터 공고 수집 오케스트레이션.
+ * 키 값은 로그·메시지에 넣지 않습니다.
+ */
+
+import {
+  buildLookbackWindow,
+  fetchAllBidPpsPages,
+  type BidApiItem,
+} from "@/lib/hub/bidding-api";
+import { isNarajangteoApiKeyConfigured } from "@/lib/hub/bidding-env";
+import {
+  getBidSettings,
+  getBidSettingsWithServiceRole,
+  markCollectResult,
+  upsertCollectedBidItems,
+} from "@/lib/hub/bidding";
+import {
+  isBidBizType,
+  type BidBizType,
+  type BidSettings,
+} from "@/lib/hub/bidding-shared";
+
+export type CollectResult = {
+  ok: boolean;
+  skipped: boolean;
+  message: string;
+  fetched: number;
+  inserted: number;
+  updated: number;
+  unchanged: number;
+  filteredOut: number;
+};
+
+function matchesExclude(title: string, exclude: string[]): boolean {
+  const t = title.toLowerCase();
+  return exclude.some((k) => k && t.includes(k.toLowerCase()));
+}
+
+function matchesAnyKeyword(title: string, keywords: string[]): boolean {
+  if (keywords.length === 0) return true;
+  const t = title.toLowerCase();
+  return keywords.some((k) => k && t.includes(k.toLowerCase()));
+}
+
+function dedupeKey(item: BidApiItem): string {
+  return `${item.bizType}|${item.bidNtceNo}|${item.bidNtceOrd}`;
+}
+
+/**
+ * 설정 기반 수집.
+ * - 키 없으면 skipped=true (모의/배포 전 UI용)
+ * - 지역: 코드별 요청 (응답에 지역명 없을 수 있어 요청 힌트 저장)
+ * - 키워드: API bidNtceNm 부분검색 OR 로컬 필터
+ * - 제외키워드: 로컬 필터
+ */
+export async function runBidCollect(options?: {
+  settings?: BidSettings;
+  useServiceRole?: boolean;
+}): Promise<CollectResult> {
+  const useServiceRole = Boolean(options?.useServiceRole);
+
+  if (!isNarajangteoApiKeyConfigured()) {
+    const message =
+      "NARAJANGTEO_API_KEY 미설정 — 실수집을 건너뛰었습니다. Vercel Production / Cursor Secrets / .env.local 에 같은 이름으로 등록하세요.";
+    await markCollectResult({
+      ok: false,
+      message,
+      useServiceRole,
+    });
+    return {
+      ok: false,
+      skipped: true,
+      message,
+      fetched: 0,
+      inserted: 0,
+      updated: 0,
+      unchanged: 0,
+      filteredOut: 0,
+    };
+  }
+
+  const settings =
+    options?.settings ??
+    (useServiceRole
+      ? await getBidSettingsWithServiceRole()
+      : (await getBidSettings()).settings);
+
+  const bizTypes: BidBizType[] = settings.bizTypes.filter(isBidBizType);
+  if (bizTypes.length === 0) {
+    const message = "수집할 업무구분(용역·물품 등)이 설정에 없습니다.";
+    await markCollectResult({ ok: false, message, useServiceRole });
+    return {
+      ok: false,
+      skipped: false,
+      message,
+      fetched: 0,
+      inserted: 0,
+      updated: 0,
+      unchanged: 0,
+      filteredOut: 0,
+    };
+  }
+
+  const { inqryBgnDt, inqryEndDt } = buildLookbackWindow(settings.lookbackDays);
+  const regions =
+    settings.regions.length > 0 ? settings.regions : [""]; // "" = 전국(필터 없음)
+  const keywords =
+    settings.keywords.length > 0 ? settings.keywords : [""];
+
+  const bag = new Map<string, BidApiItem>();
+  let filteredOut = 0;
+
+  try {
+    for (const bizType of bizTypes) {
+      for (const region of regions) {
+        for (const keyword of keywords) {
+          const items = await fetchAllBidPpsPages({
+            bizType,
+            inqryBgnDt,
+            inqryEndDt,
+            inqryDiv: "1",
+            bidNtceNm: keyword || undefined,
+            prtcptLmtRgnCd: region || undefined,
+            numOfRows: 100,
+            bidClseExcpYn: "N",
+          });
+
+          for (const item of items) {
+            if (matchesExclude(item.title, settings.excludeKeywords)) {
+              filteredOut += 1;
+              continue;
+            }
+            // 키워드를 API에 안 넣은 경우(빈 문자열 루프) 로컬 OR 필터
+            if (
+              settings.keywords.length > 0 &&
+              !keyword &&
+              !matchesAnyKeyword(item.title, settings.keywords)
+            ) {
+              filteredOut += 1;
+              continue;
+            }
+            bag.set(dedupeKey(item), item);
+          }
+        }
+      }
+    }
+
+    const list = [...bag.values()];
+    const upsert = await upsertCollectedBidItems(list, { useServiceRole });
+    if (upsert.error) {
+      const message = `수집 저장 실패: ${upsert.error}`;
+      await markCollectResult({ ok: false, message, useServiceRole });
+      return {
+        ok: false,
+        skipped: false,
+        message,
+        fetched: list.length,
+        inserted: upsert.inserted,
+        updated: upsert.updated,
+        unchanged: upsert.skipped,
+        filteredOut,
+      };
+    }
+
+    const message = `수집 완료 · 조회 ${list.length}건 · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} (기간 ${inqryBgnDt}~${inqryEndDt})`;
+    await markCollectResult({ ok: true, message, useServiceRole });
+    return {
+      ok: true,
+      skipped: false,
+      message,
+      fetched: list.length,
+      inserted: upsert.inserted,
+      updated: upsert.updated,
+      unchanged: upsert.skipped,
+      filteredOut,
+    };
+  } catch (e) {
+    const message =
+      e instanceof Error ? e.message : "나라장터 수집 중 오류가 발생했습니다.";
+    // 키 값이 메시지에 섞이지 않도록 길이만 가드
+    const safe = message.replace(/serviceKey=[^&\s]+/gi, "serviceKey=***");
+    await markCollectResult({ ok: false, message: safe, useServiceRole });
+    return {
+      ok: false,
+      skipped: false,
+      message: safe,
+      fetched: 0,
+      inserted: 0,
+      updated: 0,
+      unchanged: 0,
+      filteredOut,
+    };
+  }
+}
