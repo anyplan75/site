@@ -38,6 +38,8 @@ yarn-error.log*
 local-assembler/.env
 local-assembler/local_config.json
 local-assembler/**/.DS_Store
+local-assembler/**/__pycache__/
+local-assembler/**/*.pyc
 
 # vercel
 .vercel
