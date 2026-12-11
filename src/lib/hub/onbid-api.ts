@@ -261,6 +261,64 @@ export type OnbidPageResult = {
   pageNo: number;
 };
 
+/** HTTP 본문·게이트웨이에서 인증/권한 거부 여부 (키 값 미포함) */
+export function isOnbidAuthDeniedMessage(message: string): boolean {
+  return /HTTP 403|SERVICE_KEY_IS_NOT_REGISTERED|SERVICE_ACCESS_DENIED|PERMISSION_DENIED|등록되지 않은 서비스키|이용 권한|활용신청/i.test(
+    message,
+  );
+}
+
+function stripServiceKeyFromText(text: string): string {
+  return text.replace(/serviceKey=[^&\s"']+/gi, "serviceKey=***");
+}
+
+function describeHttpError(status: number, rawText: string): string {
+  const cleaned = stripServiceKeyFromText(rawText).replace(/\s+/g, " ").trim();
+  let gwHint = "";
+  try {
+    const payload = JSON.parse(rawText) as unknown;
+    const root = asRecord(payload);
+    const openApi = asRecord(root?.OpenAPI_ServiceResponse);
+    const cmm =
+      asRecord(openApi?.cmmMsgHeader) ?? asRecord(root?.cmmMsgHeader) ?? null;
+    if (cmm) {
+      const code = str(cmm.returnReasonCode || cmm.errMsg);
+      const msg =
+        str(cmm.errMsg) ||
+        str(cmm.returnAuthMsg) ||
+        str(cmm.returnReasonCode);
+      if (code || msg) {
+        gwHint = ` GW(${code || "?"}${msg ? `: ${msg}` : ""})`;
+      }
+    }
+  } catch {
+    const m = cleaned.match(
+      /SERVICE_[A-Z_]+|PERMISSION_DENIED|등록되지 않은|이용 권한/i,
+    );
+    if (m) gwHint = ` ${m[0]}`;
+  }
+
+  if (status === 403) {
+    return `온비드 HTTP 403${gwHint || " (권한/활용신청 확인)"}`;
+  }
+  return `온비드 HTTP ${status}${gwHint ? gwHint : cleaned ? `: ${cleaned.slice(0, 120)}` : ""}`;
+}
+
+/**
+ * serviceKey는 디코드 후 1회만 인코딩 (이중 인코딩 방지).
+ * 나머지 파라미터는 URLSearchParams.
+ */
+function buildOnbidApiUrl(
+  base: string,
+  op: string,
+  key: string,
+  params: Record<string, string>,
+): string {
+  const qs = new URLSearchParams(params);
+  const encodedKey = encodeURIComponent(normalizeOnbidServiceKey(key));
+  return `${base}/${op}?serviceKey=${encodedKey}&${qs.toString()}`;
+}
+
 async function fetchJson(url: string): Promise<unknown> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 45_000);
@@ -271,10 +329,20 @@ async function fetchJson(url: string): Promise<unknown> {
       headers: { Accept: "application/json" },
       cache: "no-store",
     });
+    const rawText = await res.text();
     if (!res.ok) {
-      throw new Error(`온비드 HTTP ${res.status}`);
+      throw new Error(describeHttpError(res.status, rawText));
     }
-    return await res.json();
+    try {
+      return JSON.parse(rawText) as unknown;
+    } catch {
+      const looksXml = rawText.trimStart().startsWith("<");
+      throw new Error(
+        looksXml
+          ? "온비드 응답이 XML입니다. serviceKey·오퍼레이션·resultType=json 을 확인하세요."
+          : "온비드 응답 JSON 파싱에 실패했습니다.",
+      );
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -294,34 +362,44 @@ export async function fetchOnbidListPage(
     params.source === "movable" ? ONBID_MVAST_BASE : ONBID_CAR_BASE;
   const op = params.source === "movable" ? ONBID_MVAST_OP : ONBID_CAR_OP;
 
-  const qs = new URLSearchParams();
-  qs.set("serviceKey", normalizeOnbidServiceKey(key));
-  qs.set("pageNo", String(pageNo));
-  qs.set("numOfRows", String(numOfRows));
-  qs.set("resultType", "json");
-  qs.set("prptDivCd", params.prptDivCd);
-  qs.set("pvctTrgtYn", params.pvctTrgtYn);
-  if (params.lctnSdnm) qs.set("lctnSdnm", params.lctnSdnm);
-
-  const url = `${base}/${op}?${qs.toString()}`;
-  const payload = await fetchJson(url);
-  throwIfGatewayError(payload);
-
-  const code = extractResultCode(payload);
-  if (code && code !== "00" && code !== "03" && code !== "0") {
-    throw new Error(`온비드 API resultCode=${code}`);
-  }
-
-  const rawItems = code === "03" ? [] : extractItems(payload);
-  const items = rawItems
-    .map((r) => mapListItem(r, params.source))
-    .filter((x): x is OnbidApiItem => Boolean(x));
-
-  return {
-    items,
-    totalCount: extractTotalCount(payload),
-    pageNo,
+  const query: Record<string, string> = {
+    pageNo: String(pageNo),
+    numOfRows: String(numOfRows),
+    resultType: "json",
+    prptDivCd: params.prptDivCd,
+    pvctTrgtYn: params.pvctTrgtYn,
   };
+  if (params.lctnSdnm) query.lctnSdnm = params.lctnSdnm;
+
+  const url = buildOnbidApiUrl(base, op, key, query);
+  try {
+    const payload = await fetchJson(url);
+    throwIfGatewayError(payload);
+
+    const code = extractResultCode(payload);
+    if (code && code !== "00" && code !== "03" && code !== "0") {
+      throw new Error(`온비드 API resultCode=${code}`);
+    }
+
+    const rawItems = code === "03" ? [] : extractItems(payload);
+    const items = rawItems
+      .map((r) => mapListItem(r, params.source))
+      .filter((x): x is OnbidApiItem => Boolean(x));
+
+    return {
+      items,
+      totalCount: extractTotalCount(payload),
+      pageNo,
+    };
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : "조회 실패";
+    if (params.source === "vehicle" && isOnbidAuthDeniedMessage(raw)) {
+      throw new Error(
+        `${raw} — 공공데이터포털에서 「차세대 온비드 차량 물건목록」(OnbidCarListSrvc2) 활용신청·승인 필요(동산 API와 별도). 승인 전엔 설정에서 차량 소스를 끄면 동산만 안정 수집됩니다.`,
+      );
+    }
+    throw e instanceof Error ? e : new Error(raw);
+  }
 }
 
 export async function fetchAllOnbidListPages(
@@ -359,12 +437,11 @@ export async function fetchDisusePages(options?: {
   let totalCount = 0;
 
   for (let pageNo = 1; pageNo <= maxPages; pageNo += 1) {
-    const qs = new URLSearchParams();
-    qs.set("serviceKey", normalizeOnbidServiceKey(key));
-    qs.set("pageNo", String(pageNo));
-    qs.set("numOfRows", String(numOfRows));
-    qs.set("resultType", "json");
-    const url = `${ONBID_DISUSE_BASE}/${ONBID_DISUSE_OP}?${qs.toString()}`;
+    const url = buildOnbidApiUrl(ONBID_DISUSE_BASE, ONBID_DISUSE_OP, key, {
+      pageNo: String(pageNo),
+      numOfRows: String(numOfRows),
+      resultType: "json",
+    });
     const payload = await fetchJson(url);
     throwIfGatewayError(payload);
     const code = extractResultCode(payload);
