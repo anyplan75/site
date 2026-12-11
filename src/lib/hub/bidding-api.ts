@@ -330,6 +330,8 @@ export async function fetchBidPpsPage(
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",
+    // 공공 API 지연·행 시 함수 전체가 타임아웃 나지 않도록 요청 단위 제한
+    signal: AbortSignal.timeout(20_000),
   });
 
   const rawText = await res.text();
