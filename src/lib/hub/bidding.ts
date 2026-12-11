@@ -2,7 +2,7 @@
  * 나라장터 입찰 — DB 읽기/쓰기 (Supabase RLS).
  */
 
-import { createHash } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { unstable_rethrow } from "next/navigation";
 import {
   createAuthedSupabaseClient,
@@ -13,10 +13,14 @@ import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/supabase/en
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { canAccessBidding, canManageBiddingCollect } from "@/lib/hub/roles";
 import type { BidApiItem } from "@/lib/hub/bidding-api";
+import type { BidCompanyProfile, BidDocsChecklist } from "@/lib/hub/bidding-ai";
+import type { BidAttachmentMeta } from "@/lib/hub/bidding-attachments";
 import {
   DEFAULT_BID_SETTINGS,
   isBidBizType,
   isBidStatus,
+  type BidAnalysisRecord,
+  type BidAnalysisStatus,
   type BidBizType,
   type BidNoticeRecord,
   type BidSettings,
@@ -513,4 +517,275 @@ export async function getBidSettingsWithServiceRole(): Promise<BidSettings> {
     .eq("id", 1)
     .maybeSingle();
   return rowToSettings(data as SettingsRow | null);
+}
+
+export async function getBidNoticeById(
+  id: string,
+): Promise<(BidNoticeRecord & { rawSnapshot: Record<string, unknown> }) | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const session = await getHubAuthSession();
+    const role = session.role ?? "staff";
+    if (!session.signedIn || !canAccessBidding(role)) return null;
+
+    const client = await createBearerClient();
+    const { data, error } = await client
+      .from("hub_bid_notices")
+      .select(`${NOTICE_SELECT}, raw_snapshot`)
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data) return null;
+    const row = data as NoticeRow & { raw_snapshot?: Record<string, unknown> };
+    return {
+      ...rowToNotice(row),
+      rawSnapshot: row.raw_snapshot ?? {},
+    };
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}
+
+const DEFAULT_PROFILE: BidCompanyProfile = {
+  companyName: "(주)에니플랜",
+  capabilities: "행사·홍보 영상, 미디어 사진, 음향·조명·LED 렌탈 및 설치",
+  licenses: "",
+  regions: "",
+  notes: "",
+};
+
+export async function getBidCompanyProfile(): Promise<BidCompanyProfile> {
+  if (!isSupabaseConfigured()) return { ...DEFAULT_PROFILE };
+  try {
+    const session = await getHubAuthSession();
+    const role = session.role ?? "staff";
+    if (!session.signedIn || !canAccessBidding(role)) {
+      return { ...DEFAULT_PROFILE };
+    }
+    const client = await createBearerClient();
+    const { data } = await client
+      .from("hub_bid_company_profile")
+      .select("company_name, capabilities, licenses, regions, notes")
+      .eq("id", 1)
+      .maybeSingle();
+    if (!data) return { ...DEFAULT_PROFILE };
+    const row = data as {
+      company_name: string;
+      capabilities: string;
+      licenses: string;
+      regions: string;
+      notes: string;
+    };
+    return {
+      companyName: row.company_name || DEFAULT_PROFILE.companyName,
+      capabilities: row.capabilities ?? "",
+      licenses: row.licenses ?? "",
+      regions: row.regions ?? "",
+      notes: row.notes ?? "",
+    };
+  } catch (e) {
+    unstable_rethrow(e);
+    return { ...DEFAULT_PROFILE };
+  }
+}
+
+export async function saveBidCompanyProfile(
+  profile: BidCompanyProfile,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, error: "Supabase 설정이 없습니다." };
+  }
+  try {
+    const session = await getHubAuthSession();
+    const role = session.role ?? "staff";
+    if (!session.signedIn || !canManageBiddingCollect(role)) {
+      return { ok: false, error: "자격 프로필은 관리자만 수정할 수 있습니다." };
+    }
+    const client = await createBearerClient();
+    const { error } = await client.from("hub_bid_company_profile").upsert(
+      {
+        id: 1,
+        company_name: profile.companyName.slice(0, 200),
+        capabilities: profile.capabilities.slice(0, 4000),
+        licenses: profile.licenses.slice(0, 4000),
+        regions: profile.regions.slice(0, 2000),
+        notes: profile.notes.slice(0, 4000),
+        updated_at: new Date().toISOString(),
+        updated_by: session.userId,
+      },
+      { onConflict: "id" },
+    );
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (e) {
+    unstable_rethrow(e);
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "저장 실패",
+    };
+  }
+}
+
+export async function getBidAnalysis(
+  noticeId: string,
+): Promise<BidAnalysisRecord | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const session = await getHubAuthSession();
+    const role = session.role ?? "staff";
+    if (!session.signedIn || !canAccessBidding(role)) return null;
+    const client = await createBearerClient();
+    const { data } = await client
+      .from("hub_bid_analyses")
+      .select(
+        "notice_id, status, extract_ok, extract_note, extracted_text, attachment_meta, qualify_ok, qualify_summary, task_summary, schedule_summary, docs_checklist, docs_checklist_md, proposal_outline, proposal_draft_md, provider, model, error, updated_at",
+      )
+      .eq("notice_id", noticeId)
+      .maybeSingle();
+    if (!data) return null;
+    const row = data as Record<string, unknown>;
+    return {
+      noticeId: String(row.notice_id),
+      status: row.status as BidAnalysisStatus,
+      extractOk: Boolean(row.extract_ok),
+      extractNote: String(row.extract_note ?? ""),
+      extractedText: String(row.extracted_text ?? ""),
+      attachmentMeta: Array.isArray(row.attachment_meta)
+        ? row.attachment_meta
+        : [],
+      qualifyOk:
+        row.qualify_ok == null ? null : Boolean(row.qualify_ok),
+      qualifySummary: String(row.qualify_summary ?? ""),
+      taskSummary: String(row.task_summary ?? ""),
+      scheduleSummary: String(row.schedule_summary ?? ""),
+      docsChecklist: row.docs_checklist ?? {},
+      docsChecklistMd: String(row.docs_checklist_md ?? ""),
+      proposalOutline: String(row.proposal_outline ?? ""),
+      proposalDraftMd: String(row.proposal_draft_md ?? ""),
+      provider: String(row.provider ?? ""),
+      model: String(row.model ?? ""),
+      error: String(row.error ?? ""),
+      updatedAt: String(row.updated_at ?? ""),
+    };
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}
+
+export async function setBidAnalysisStatus(
+  noticeId: string,
+  status: BidAnalysisStatus,
+  error = "",
+): Promise<void> {
+  const client = await createBearerClient();
+  await client.from("hub_bid_analyses").upsert(
+    {
+      notice_id: noticeId,
+      status,
+      error: error.slice(0, 1000),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "notice_id" },
+  );
+}
+
+export async function saveBidAnalysisResult(input: {
+  noticeId: string;
+  status: BidAnalysisStatus;
+  extractOk: boolean;
+  extractNote: string;
+  extractedText: string;
+  attachmentMeta: BidAttachmentMeta[];
+  qualifyOk?: boolean;
+  qualifySummary?: string;
+  taskSummary?: string;
+  scheduleSummary?: string;
+  docsChecklist?: BidDocsChecklist;
+  docsChecklistMd?: string;
+  proposalOutline?: string;
+  proposalDraftMd?: string;
+  provider?: string;
+  model?: string;
+  error?: string;
+}): Promise<void> {
+  const client = await createBearerClient();
+  await client.from("hub_bid_analyses").upsert(
+    {
+      notice_id: input.noticeId,
+      status: input.status,
+      extract_ok: input.extractOk,
+      extract_note: input.extractNote.slice(0, 2000),
+      extracted_text: input.extractedText.slice(0, 200_000),
+      attachment_meta: input.attachmentMeta,
+      qualify_ok: input.qualifyOk ?? null,
+      qualify_summary: (input.qualifySummary ?? "").slice(0, 4000),
+      task_summary: (input.taskSummary ?? "").slice(0, 4000),
+      schedule_summary: (input.scheduleSummary ?? "").slice(0, 4000),
+      docs_checklist: input.docsChecklist ?? {},
+      docs_checklist_md: (input.docsChecklistMd ?? "").slice(0, 50_000),
+      proposal_outline: (input.proposalOutline ?? "").slice(0, 10_000),
+      proposal_draft_md: (input.proposalDraftMd ?? "").slice(0, 100_000),
+      provider: input.provider ?? "",
+      model: input.model ?? "",
+      error: (input.error ?? "").slice(0, 1000),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "notice_id" },
+  );
+}
+
+export async function createBidExportToken(
+  noticeId: string,
+): Promise<{ ok: true; token: string; expiresAt: string } | { ok: false; error: string }> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, error: "Supabase 설정이 없습니다." };
+  }
+  try {
+    const session = await getHubAuthSession();
+    const role = session.role ?? "staff";
+    if (!session.signedIn || !canAccessBidding(role)) {
+      return { ok: false, error: "권한이 없습니다." };
+    }
+    const token = randomBytes(32).toString("hex");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const expiresAt = new Date(
+      Date.now() + 7 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const client = await createBearerClient();
+    const { error } = await client.from("hub_bid_export_tokens").insert({
+      notice_id: noticeId,
+      token_hash: tokenHash,
+      expires_at: expiresAt,
+      created_by: session.userId,
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, token, expiresAt };
+  } catch (e) {
+    unstable_rethrow(e);
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "토큰 발급 실패",
+    };
+  }
+}
+
+/** 서비스 롤로 토큰 검증 (로컬 assembler API) */
+export async function resolveBidExportToken(token: string): Promise<string | null> {
+  if (!token || !isServiceRoleConfigured()) return null;
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const client = createServiceRoleSupabaseClient();
+  const { data } = await client
+    .from("hub_bid_export_tokens")
+    .select("notice_id, expires_at")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+  if (!data) return null;
+  const row = data as { notice_id: string; expires_at: string };
+  if (new Date(row.expires_at).getTime() < Date.now()) return null;
+  await client
+    .from("hub_bid_export_tokens")
+    .update({ used_at: new Date().toISOString() })
+    .eq("token_hash", tokenHash);
+  return row.notice_id;
 }

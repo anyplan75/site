@@ -121,6 +121,31 @@ export type BidNoticeRecord = {
   assigneeMemo: string;
   collectedAt: string;
   updatedAt: string;
+  /** 상세·분석용 (목록에서는 생략 가능) */
+  rawSnapshot?: Record<string, unknown>;
+};
+
+export type BidAnalysisStatus = "pending" | "running" | "done" | "failed";
+
+export type BidAnalysisRecord = {
+  noticeId: string;
+  status: BidAnalysisStatus;
+  extractOk: boolean;
+  extractNote: string;
+  extractedText: string;
+  attachmentMeta: unknown[];
+  qualifyOk: boolean | null;
+  qualifySummary: string;
+  taskSummary: string;
+  scheduleSummary: string;
+  docsChecklist: unknown;
+  docsChecklistMd: string;
+  proposalOutline: string;
+  proposalDraftMd: string;
+  provider: string;
+  model: string;
+  error: string;
+  updatedAt: string;
 };
 
 export const DEFAULT_BID_SETTINGS: BidSettings = {

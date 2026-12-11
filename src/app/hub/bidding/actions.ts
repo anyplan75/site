@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { runBidCollect } from "@/lib/hub/bidding-collect";
+import { runBidAnalysis } from "@/lib/hub/bidding-analyze";
 import {
+  createBidExportToken,
+  saveBidCompanyProfile,
   saveBidSettings,
   updateBidNoticeMemo,
   updateBidNoticeStatus,
@@ -108,8 +111,17 @@ export async function updateBidStatusAction(
     return { ok: false, error: result.error ?? "상태 변경 실패" };
   }
 
+  let extra = "";
+  if (statusRaw === "join") {
+    const analysis = await runBidAnalysis(id);
+    extra = analysis.ok
+      ? ` · 분석: ${analysis.message}`
+      : ` · 분석 실패: ${analysis.message}`;
+  }
+
   revalidatePath("/hub/bidding");
-  return { ok: true, message: "상태를 바꿨습니다." };
+  revalidatePath(`/hub/bidding/${id}`);
+  return { ok: true, message: `상태를 바꿨습니다.${extra}` };
 }
 
 export async function updateBidMemoAction(
@@ -128,5 +140,61 @@ export async function updateBidMemoAction(
   }
 
   revalidatePath("/hub/bidding");
+  revalidatePath(`/hub/bidding/${id}`);
   return { ok: true, message: "메모를 저장했습니다." };
+}
+
+export async function runBidAnalysisAction(
+  prev: BidActionState,
+  formData: FormData,
+): Promise<BidActionState> {
+  void prev;
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { ok: false, error: "공고 ID가 없습니다." };
+  const result = await runBidAnalysis(id);
+  revalidatePath("/hub/bidding");
+  revalidatePath(`/hub/bidding/${id}`);
+  return {
+    ok: result.ok,
+    error: result.ok ? undefined : result.message,
+    message: result.message,
+  };
+}
+
+export async function saveBidCompanyProfileAction(
+  prev: BidActionState,
+  formData: FormData,
+): Promise<BidActionState> {
+  void prev;
+  const result = await saveBidCompanyProfile({
+    companyName: String(formData.get("companyName") ?? ""),
+    capabilities: String(formData.get("capabilities") ?? ""),
+    licenses: String(formData.get("licenses") ?? ""),
+    regions: String(formData.get("regionsText") ?? ""),
+    notes: String(formData.get("notes") ?? ""),
+  });
+  if (!result.ok) {
+    return { ok: false, error: result.error ?? "저장 실패" };
+  }
+  revalidatePath("/hub/bidding/settings");
+  return { ok: true, message: "자격 프로필을 저장했습니다." };
+}
+
+export async function createBidExportTokenAction(
+  prev: BidActionState,
+  formData: FormData,
+): Promise<BidActionState & { token?: string; expiresAt?: string }> {
+  void prev;
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { ok: false, error: "공고 ID가 없습니다." };
+  const result = await createBidExportToken(id);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  return {
+    ok: true,
+    message: "로컬 조립용 토큰을 발급했습니다. 값 공유 시 주의하세요.",
+    token: result.token,
+    expiresAt: result.expiresAt,
+  };
 }

@@ -4,11 +4,15 @@ import Link from "next/link";
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useHubRole } from "@/components/hub/HubRoleContext";
-import { saveBidSettingsAction } from "@/app/hub/bidding/actions";
+import {
+  saveBidCompanyProfileAction,
+  saveBidSettingsAction,
+} from "@/app/hub/bidding/actions";
 import {
   canAccessBidding,
   canManageBiddingCollect,
 } from "@/lib/hub/roles";
+import type { BidCompanyProfile } from "@/lib/hub/bidding-ai";
 import {
   BID_BIZ_LABEL,
   BID_BIZ_TYPES,
@@ -19,6 +23,7 @@ import {
 
 type Props = {
   settings: BidSettings;
+  profile: BidCompanyProfile;
   mode: "mock" | "authenticated";
   apiKeyConfigured: boolean;
   loadError?: string | null;
@@ -26,6 +31,7 @@ type Props = {
 
 export function HubBiddingSettings({
   settings,
+  profile,
   mode,
   apiKeyConfigured,
   loadError = null,
@@ -35,6 +41,10 @@ export function HubBiddingSettings({
   const allowed = canAccessBidding(role);
   const canEdit = canManageBiddingCollect(role) && mode === "authenticated";
   const [state, action, pending] = useActionState(saveBidSettingsAction, {});
+  const [profileState, profileAction, profilePending] = useActionState(
+    saveBidCompanyProfileAction,
+    {},
+  );
 
   useEffect(() => {
     if (!allowed) router.replace("/hub");
@@ -188,6 +198,80 @@ export function HubBiddingSettings({
           </p>
         )}
       </form>
+
+      <section className="space-y-4 border-t border-line pt-8">
+        <h2 className="text-xl font-medium text-fg">비민감 자격 프로필</h2>
+        <p className="text-sm text-fg-muted">
+          면허·역량·가능지역 텍스트만 저장합니다. 사업자등록증·통장 등 파일은
+          올리지 마세요.
+        </p>
+        {profileState.error ? (
+          <p className="text-sm text-red-400">{profileState.error}</p>
+        ) : null}
+        {profileState.message ? (
+          <p className="text-sm text-fg-muted">{profileState.message}</p>
+        ) : null}
+        <form action={profileAction} className="space-y-4">
+          <label className="block space-y-1 text-sm">
+            <span className="text-fg">상호</span>
+            <input
+              name="companyName"
+              disabled={!canEdit}
+              defaultValue={profile.companyName}
+              className="w-full rounded-md border border-line bg-transparent px-3 py-2 outline-none focus:border-accent disabled:opacity-50"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="text-fg">역량</span>
+            <textarea
+              name="capabilities"
+              rows={3}
+              disabled={!canEdit}
+              defaultValue={profile.capabilities}
+              className="w-full rounded-md border border-line bg-transparent px-3 py-2 outline-none focus:border-accent disabled:opacity-50"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="text-fg">면허·자격</span>
+            <textarea
+              name="licenses"
+              rows={2}
+              disabled={!canEdit}
+              defaultValue={profile.licenses}
+              className="w-full rounded-md border border-line bg-transparent px-3 py-2 outline-none focus:border-accent disabled:opacity-50"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="text-fg">가능 지역</span>
+            <textarea
+              name="regionsText"
+              rows={2}
+              disabled={!canEdit}
+              defaultValue={profile.regions}
+              className="w-full rounded-md border border-line bg-transparent px-3 py-2 outline-none focus:border-accent disabled:opacity-50"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="text-fg">메모</span>
+            <textarea
+              name="notes"
+              rows={2}
+              disabled={!canEdit}
+              defaultValue={profile.notes}
+              className="w-full rounded-md border border-line bg-transparent px-3 py-2 outline-none focus:border-accent disabled:opacity-50"
+            />
+          </label>
+          {canEdit ? (
+            <button
+              type="submit"
+              disabled={profilePending}
+              className="rounded-md border border-accent px-4 py-2 text-sm text-accent disabled:opacity-40"
+            >
+              {profilePending ? "저장 중…" : "자격 프로필 저장"}
+            </button>
+          ) : null}
+        </form>
+      </section>
     </div>
   );
 }
