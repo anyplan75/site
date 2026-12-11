@@ -110,7 +110,10 @@ export function formatInqryDt(d: Date): string {
     hour12: false,
   }).formatToParts(d);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
-  return `${get("year")}${get("month")}${get("day")}${get("hour")}${get("minute")}`;
+  let hour = get("hour");
+  // 일부 환경에서 24시 표기 → API용 00으로 보정
+  if (hour === "24") hour = "00";
+  return `${get("year")}${get("month")}${get("day")}${hour}${get("minute")}`;
 }
 
 /** lookbackDays(1~7)를 단일 구간으로 (API 최대 7일) */
@@ -164,7 +167,30 @@ export function mapApiItem(
   };
 }
 
+/** 공공데이터 GW 오류(키 미등록·트래픽 등) — 키 값은 메시지에 넣지 않음 */
+function throwIfGatewayError(payload: unknown): void {
+  const root = asRecord(payload);
+  if (!root) return;
+
+  const openApi = asRecord(root.OpenAPI_ServiceResponse);
+  const cmm =
+    asRecord(openApi?.cmmMsgHeader) ??
+    asRecord(root.cmmMsgHeader) ??
+    null;
+  if (cmm) {
+    const code = str(cmm.returnReasonCode || cmm.errMsg || cmm.returnAuthMsg);
+    const msg =
+      str(cmm.errMsg) ||
+      str(cmm.returnAuthMsg) ||
+      str(cmm.returnReasonCode) ||
+      "게이트웨이 오류";
+    throw new Error(`나라장터 GW 오류(${code || "?"}): ${msg}`);
+  }
+}
+
 function extractItems(payload: unknown): Record<string, unknown>[] {
+  throwIfGatewayError(payload);
+
   const root = asRecord(payload);
   if (!root) return [];
 
@@ -198,6 +224,22 @@ function extractItems(payload: unknown): Record<string, unknown>[] {
   return one ? [one] : [];
 }
 
+/**
+ * serviceKey는 포털에서 이미 % 인코딩된 경우가 많음.
+ * URLSearchParams에 넣으면 이중 인코딩되어 SERVICE KEY 오류가 납니다.
+ */
+function buildBidApiUrl(
+  operation: string,
+  key: string,
+  params: Record<string, string>,
+): string {
+  const qs = new URLSearchParams(params);
+  const encodedKey = /%[0-9A-Fa-f]{2}/.test(key)
+    ? key
+    : encodeURIComponent(key);
+  return `${BID_PUBLIC_INFO_BASE}/${operation}?serviceKey=${encodedKey}&${qs.toString()}`;
+}
+
 export type BidApiPageResult = {
   items: BidApiItem[];
   totalCount: number;
@@ -226,30 +268,48 @@ export async function fetchBidPpsPage(
   const op = BID_PPS_OPERATION[params.bizType];
   const pageNo = params.pageNo ?? 1;
   const numOfRows = params.numOfRows ?? 100;
-  const qs = new URLSearchParams();
-  qs.set("serviceKey", key);
-  qs.set("type", "json");
-  qs.set("numOfRows", String(numOfRows));
-  qs.set("pageNo", String(pageNo));
-  qs.set("inqryDiv", params.inqryDiv ?? "1");
-  qs.set("inqryBgnDt", params.inqryBgnDt);
-  qs.set("inqryEndDt", params.inqryEndDt);
-  if (params.bidNtceNm) qs.set("bidNtceNm", params.bidNtceNm);
-  if (params.prtcptLmtRgnCd) qs.set("prtcptLmtRgnCd", params.prtcptLmtRgnCd);
-  if (params.bidClseExcpYn) qs.set("bidClseExcpYn", params.bidClseExcpYn);
+  const query: Record<string, string> = {
+    type: "json",
+    numOfRows: String(numOfRows),
+    pageNo: String(pageNo),
+    inqryDiv: params.inqryDiv ?? "1",
+    inqryBgnDt: params.inqryBgnDt,
+    inqryEndDt: params.inqryEndDt,
+  };
+  if (params.bidNtceNm) query.bidNtceNm = params.bidNtceNm;
+  if (params.prtcptLmtRgnCd) query.prtcptLmtRgnCd = params.prtcptLmtRgnCd;
+  // bidClseExcpYn 은 기본 미전송(과도한 0건 필터 방지). 필요 시만 호출측에서 지정.
 
-  const url = `${BID_PUBLIC_INFO_BASE}/${op}?${qs.toString()}`;
+  const url = buildBidApiUrl(op, key, query);
   const res = await fetch(url, {
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
 
+  const rawText = await res.text();
   if (!res.ok) {
-    throw new Error(`나라장터 HTTP ${res.status}`);
+    const snippet = rawText.replace(/\s+/g, " ").slice(0, 180);
+    throw new Error(
+      `나라장터 HTTP ${res.status}${snippet ? `: ${snippet}` : ""}`.replace(
+        /serviceKey=[^&\s"']+/gi,
+        "serviceKey=***",
+      ),
+    );
   }
 
-  const payload: unknown = await res.json();
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawText) as unknown;
+  } catch {
+    const looksXml = rawText.trimStart().startsWith("<");
+    throw new Error(
+      looksXml
+        ? "나라장터 응답이 XML입니다. serviceKey·오퍼레이션·type=json 을 확인하세요."
+        : "나라장터 응답 JSON 파싱에 실패했습니다.",
+    );
+  }
+
   const root = asRecord(payload);
   const response = asRecord(root?.response) ?? root;
   const body = asRecord(response?.body) ?? response;

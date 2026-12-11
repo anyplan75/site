@@ -123,7 +123,6 @@ export async function runBidCollect(options?: {
             bidNtceNm: keyword || undefined,
             prtcptLmtRgnCd: region || undefined,
             numOfRows: 100,
-            bidClseExcpYn: "N",
           });
 
           for (const item of items) {
@@ -147,6 +146,31 @@ export async function runBidCollect(options?: {
     }
 
     const list = [...bag.values()];
+    const filterHint = [
+      `업무 ${bizTypes.join(",")}`,
+      settings.regions.length
+        ? `지역 ${settings.regions.length}개`
+        : "지역 전국",
+      settings.keywords.length
+        ? `키워드 ${settings.keywords.length}개(${settings.keywords.slice(0, 3).join("/")})`
+        : "키워드 없음",
+    ].join(" · ");
+
+    if (list.length === 0) {
+      const message = `수집 0건 · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt} · 제외필터 ${filteredOut}. 키워드·지역을 비우거나 완화한 뒤 다시 수집해 보세요. (API 키는 등록됨)`;
+      await markCollectResult({ ok: true, message, useServiceRole });
+      return {
+        ok: true,
+        skipped: false,
+        message,
+        fetched: 0,
+        inserted: 0,
+        updated: 0,
+        unchanged: 0,
+        filteredOut,
+      };
+    }
+
     const upsert = await upsertCollectedBidItems(list, { useServiceRole });
     if (upsert.error) {
       const message = `수집 저장 실패: ${upsert.error}`;
@@ -163,7 +187,7 @@ export async function runBidCollect(options?: {
       };
     }
 
-    const message = `수집 완료 · 조회 ${list.length}건 · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} (기간 ${inqryBgnDt}~${inqryEndDt})`;
+    const message = `수집 완료 · 조회 ${list.length}건 · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`;
     await markCollectResult({ ok: true, message, useServiceRole });
     return {
       ok: true,
