@@ -10,6 +10,8 @@ import {
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import {
   collectBidNoticesAction,
+  deleteAllBidNoticesAction,
+  deletePastBidNoticesAction,
   updateBidMemoAction,
   updateBidStatusAction,
 } from "@/app/hub/bidding/actions";
@@ -123,6 +125,38 @@ export function HubBidding({
     });
   }
 
+  function runDeletePast() {
+    if (
+      !window.confirm(
+        "마감이 지났거나 취소된 공고를 삭제할까요? (분석·토큰도 함께 삭제)",
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await deletePastBidNoticesAction({}, new FormData());
+      setFlash(res.ok ? (res.message ?? null) : (res.error ?? "삭제 실패"));
+      setTab("all");
+      router.refresh();
+    });
+  }
+
+  function runDeleteAll() {
+    if (
+      !window.confirm(
+        "수집된 입찰 공고를 모두 삭제할까요? 이 작업은 되돌릴 수 없습니다.",
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await deleteAllBidNoticesAction({}, new FormData());
+      setFlash(res.ok ? (res.message ?? null) : (res.error ?? "삭제 실패"));
+      setTab("all");
+      router.refresh();
+    });
+  }
+
   function changeStatus(id: string, status: BidStatus) {
     startTransition(async () => {
       const fd = new FormData();
@@ -166,14 +200,32 @@ export function HubBidding({
               수집 설정
             </Link>
             {canCollect ? (
-              <button
-                type="button"
-                disabled={pending || mode !== "authenticated"}
-                onClick={runCollect}
-                className="rounded-md border border-accent px-3 py-1.5 text-sm text-accent transition-opacity hover:opacity-80 disabled:opacity-40"
-              >
-                {pending ? "수집 중…" : "지금 즉시 수집"}
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={pending || mode !== "authenticated"}
+                  onClick={runDeletePast}
+                  className="rounded-md border border-line px-3 py-1.5 text-sm text-fg-muted transition-opacity hover:opacity-80 disabled:opacity-40"
+                >
+                  지난 공고 삭제
+                </button>
+                <button
+                  type="button"
+                  disabled={pending || mode !== "authenticated"}
+                  onClick={runDeleteAll}
+                  className="rounded-md border border-line px-3 py-1.5 text-sm text-fg-muted transition-opacity hover:opacity-80 disabled:opacity-40"
+                >
+                  목록 비우기
+                </button>
+                <button
+                  type="button"
+                  disabled={pending || mode !== "authenticated"}
+                  onClick={runCollect}
+                  className="rounded-md border border-accent px-3 py-1.5 text-sm text-accent transition-opacity hover:opacity-80 disabled:opacity-40"
+                >
+                  {pending ? "수집 중…" : "지금 즉시 수집"}
+                </button>
+              </>
             ) : null}
           </div>
         </div>

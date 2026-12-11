@@ -5,6 +5,8 @@ import { runBidCollect } from "@/lib/hub/bidding-collect";
 import { runBidAnalysis } from "@/lib/hub/bidding-analyze";
 import {
   createBidExportToken,
+  deleteAllBidNotices,
+  deletePastBidNotices,
   saveBidCompanyProfile,
   saveBidSettings,
   updateBidNoticeMemo,
@@ -92,6 +94,42 @@ export async function collectBidNoticesAction(
     ok: result.ok,
     error: result.ok ? undefined : result.message,
     message: result.message,
+  };
+}
+
+/** 마감 지난·취소 공고 삭제 */
+export async function deletePastBidNoticesAction(
+  prev: BidActionState,
+  formData: FormData,
+): Promise<BidActionState> {
+  void prev;
+  void formData;
+  const result = await deletePastBidNotices();
+  revalidatePath("/hub/bidding");
+  if (!result.ok) {
+    return { ok: false, error: result.error ?? "삭제 실패" };
+  }
+  return {
+    ok: true,
+    message: `지난·취소 공고 ${result.deleted}건을 삭제했습니다.`,
+  };
+}
+
+/** 수집 목록 전체 삭제 */
+export async function deleteAllBidNoticesAction(
+  prev: BidActionState,
+  formData: FormData,
+): Promise<BidActionState> {
+  void prev;
+  void formData;
+  const result = await deleteAllBidNotices();
+  revalidatePath("/hub/bidding");
+  if (!result.ok) {
+    return { ok: false, error: result.error ?? "삭제 실패" };
+  }
+  return {
+    ok: true,
+    message: `수집 목록 ${result.deleted}건을 모두 삭제했습니다.`,
   };
 }
 
