@@ -98,7 +98,7 @@ const REGION_NOISE =
 
 /** 시·도 탭용 — 전국/잡음은 null (「전체」에만 포함, 별도 탭 없음) */
 export function regionTabKey(regionLabel: string): string | null {
-  let raw = regionLabel.replace(REGION_NOISE, " ").replace(/\s+/g, " ").trim();
+  const raw = regionLabel.replace(REGION_NOISE, " ").replace(/\s+/g, " ").trim();
   if (!raw || raw === "전국" || raw === "00") return null;
 
   // 긴 이름 우선 (광주전남 > 광주, 충북 > …)
