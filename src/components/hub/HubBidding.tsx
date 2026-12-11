@@ -18,12 +18,14 @@ import {
 import { canAccessBidding, canManageBiddingCollect } from "@/lib/hub/roles";
 import {
   BID_BIZ_LABEL,
+  BID_REGION_OPTIONS,
   BID_STATUSES,
   BID_STATUS_LABEL,
   formatBidBudget,
   formatBidDateTime,
   isBidDeadlinePassed,
   isBidDeadlineSoon,
+  regionTabKey,
   type BidNoticeRecord,
   type BidSettings,
   type BidStatus,
@@ -142,6 +144,8 @@ export function HubBidding({
   const allowed = canAccessBidding(role);
   const canCollect = canManageBiddingCollect(role);
   const [tab, setTab] = useState<TabId>("new");
+  /** "all" = 지역 전체, 그 외는 regionTabKey 값 */
+  const [regionTab, setRegionTab] = useState<string>("all");
   const [sort, setSort] = useState<SortId>("deadline_asc");
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -160,9 +164,34 @@ export function HubBidding({
     );
   }
 
-  const byTab =
+  const byStatus =
     tab === "all" ? notices : notices.filter((n) => n.status === tab);
-  const filtered = byTab.filter((n) =>
+
+  // 목록에 실제로 있는 지역만 탭으로 (표준 지역 순서 → 기타)
+  const regionOrder = new Map(
+    BID_REGION_OPTIONS.map((r, i) => [r.short, i] as const),
+  );
+  const regionCounts = new Map<string, number>();
+  for (const n of byStatus) {
+    const key = regionTabKey(n.regionLabel);
+    regionCounts.set(key, (regionCounts.get(key) ?? 0) + 1);
+  }
+  const regionTabs = [...regionCounts.keys()].sort((a, b) => {
+    const ia = regionOrder.get(a) ?? 1000;
+    const ib = regionOrder.get(b) ?? 1000;
+    if (ia !== ib) return ia - ib;
+    return a.localeCompare(b, "ko");
+  });
+
+  const activeRegion =
+    regionTab === "all" || regionCounts.has(regionTab) ? regionTab : "all";
+
+  const byRegion =
+    activeRegion === "all"
+      ? byStatus
+      : byStatus.filter((n) => regionTabKey(n.regionLabel) === activeRegion);
+
+  const filtered = byRegion.filter((n) =>
     matchesHubSearch(
       deferredQuery,
       n.title,
@@ -402,7 +431,51 @@ export function HubBidding({
         })}
       </div>
 
-      {byTab.length > 0 ? (
+      {byStatus.length > 0 ? (
+        <div
+          className="flex flex-wrap gap-2 border-b border-line pb-3"
+          role="tablist"
+          aria-label="지역"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeRegion === "all"}
+            onClick={() => setRegionTab("all")}
+            className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+              activeRegion === "all"
+                ? "bg-accent-soft text-accent"
+                : "text-fg-muted hover:text-fg"
+            }`}
+          >
+            지역 전체
+            <span className="ml-1 text-xs opacity-70">{byStatus.length}</span>
+          </button>
+          {regionTabs.map((key) => {
+            const count = regionCounts.get(key) ?? 0;
+            const active = activeRegion === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setRegionTab(key)}
+                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                  active
+                    ? "bg-accent-soft text-accent"
+                    : "text-fg-muted hover:text-fg"
+                }`}
+              >
+                {key}
+                <span className="ml-1 text-xs opacity-70">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {byRegion.length > 0 ? (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-[12rem] flex-1">
             <HubListSearch
@@ -411,7 +484,7 @@ export function HubBidding({
               placeholder="공고명·기관·지역·메모 검색"
               label="입찰 검색"
               resultCount={list.length}
-              totalCount={byTab.length}
+              totalCount={byRegion.length}
             />
           </div>
           <label className="flex flex-col gap-1 text-xs text-fg-muted">
@@ -433,11 +506,13 @@ export function HubBidding({
 
       {list.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          {byTab.length === 0
+          {byStatus.length === 0
             ? notices.length === 0
               ? "저장된 공고가 없습니다. 「수집 설정」에서 키워드·지역을 비우거나 완화한 뒤 「지금 즉시 수집」을 다시 눌러 보세요. 위 배너에 최근 수집 건수·오류가 표시됩니다."
-              : "이 탭에 공고가 없습니다. 「전체」 탭을 확인해 보세요."
-            : "검색 결과가 없습니다."}
+              : "이 상태 탭에 공고가 없습니다. 「전체」 상태 탭을 확인해 보세요."
+            : byRegion.length === 0
+              ? "이 지역에 공고가 없습니다. 「지역 전체」를 확인해 보세요."
+              : "검색 결과가 없습니다."}
         </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
