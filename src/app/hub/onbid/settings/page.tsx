@@ -16,14 +16,12 @@ export default async function HubOnbidSettingsPage() {
   }
 
   const { settings, error } = await getOnbidSettings();
-  const apiKeyConfigured = isOnbidApiKeyConfigured();
 
   return (
     <HubOnbidSettings
       settings={settings}
       loadError={error ?? null}
-      apiKeyConfigured={apiKeyConfigured}
-      mockMode={!apiKeyConfigured}
+      apiKeyConfigured={isOnbidApiKeyConfigured()}
     />
   );
 }

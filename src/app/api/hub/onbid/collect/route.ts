@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     filteredOut: result.filteredOut,
     apiTotalCount: result.apiTotalCount,
     apiKeyConfigured: isOnbidApiKeyConfigured(),
-    mockMode: result.mock,
+    mockDeleted: result.mockDeleted,
     alertSummary: alert.message,
   });
 }

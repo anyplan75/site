@@ -211,7 +211,10 @@ export function isOnbidUpcoming(item: {
   return t > Date.now();
 }
 
-/** 키 전·mock 모드 샘플 5건 */
+/**
+ * 단위 테스트·알림 요약용 픽스처만. UI·수집·DB에 넣지 않음.
+ * Production에는 MOCK 행이 없어야 함.
+ */
 export function listMockOnbidItems(): OnbidItemRecord[] {
   const now = Date.now();
   const day = 86400000;

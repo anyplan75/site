@@ -16,15 +16,10 @@ export function isOnbidApiKeyConfigured(): boolean {
   return Boolean(getOnbidApiKey());
 }
 
-/** true / 1 / yes — 키 전 샘플 5건 모드 */
+/** @deprecated 샘플 mock 비활성. 키 없으면 skip, 키 있으면 실수집만. */
 export function isOnbidMockMode(): boolean {
-  const v = process.env.ONBID_MOCK_MODE?.trim().toLowerCase();
-  return v === "true" || v === "1" || v === "yes";
+  return false;
 }
 
 /** UI·에러에 쓸 안내 (이름만) */
-export const ONBID_SECRET_NAMES = [
-  ONBID_API_KEY_NAME,
-  ONBID_MOCK_MODE_NAME,
-  "CRON_SECRET",
-] as const;
+export const ONBID_SECRET_NAMES = [ONBID_API_KEY_NAME, "CRON_SECRET"] as const;
