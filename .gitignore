@@ -34,6 +34,13 @@ yarn-error.log*
 .env*
 !.env.example
 
+# 나라장터 로컬 조립기 — 시크릿·개인 경로 설정
+local-assembler/.env
+local-assembler/local_config.json
+local-assembler/**/.DS_Store
+local-assembler/**/__pycache__/
+local-assembler/**/*.pyc
+
 # vercel
 .vercel
 
