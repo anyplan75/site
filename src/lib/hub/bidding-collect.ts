@@ -30,6 +30,8 @@ export type CollectResult = {
   updated: number;
   unchanged: number;
   filteredOut: number;
+  /** 조건별 API totalCount 합(업무×지역×키워드). 배너·진단용 */
+  apiTotalCount: number;
 };
 
 function matchesExclude(title: string, exclude: string[]): boolean {
@@ -77,6 +79,7 @@ export async function runBidCollect(options?: {
       updated: 0,
       unchanged: 0,
       filteredOut: 0,
+      apiTotalCount: 0,
     };
   }
 
@@ -99,6 +102,7 @@ export async function runBidCollect(options?: {
       updated: 0,
       unchanged: 0,
       filteredOut: 0,
+      apiTotalCount: 0,
     };
   }
 
@@ -110,12 +114,13 @@ export async function runBidCollect(options?: {
 
   const bag = new Map<string, BidApiItem>();
   let filteredOut = 0;
+  let apiTotalCount = 0;
 
   try {
     for (const bizType of bizTypes) {
       for (const region of regions) {
         for (const keyword of keywords) {
-          const items = await fetchAllBidPpsPages({
+          const page = await fetchAllBidPpsPages({
             bizType,
             inqryBgnDt,
             inqryEndDt,
@@ -124,8 +129,9 @@ export async function runBidCollect(options?: {
             prtcptLmtRgnCd: region || undefined,
             numOfRows: 100,
           });
+          apiTotalCount += page.apiTotalCount;
 
-          for (const item of items) {
+          for (const item of page.items) {
             if (matchesExclude(item.title, settings.excludeKeywords)) {
               filteredOut += 1;
               continue;
@@ -157,11 +163,13 @@ export async function runBidCollect(options?: {
     ].join(" · ");
 
     if (list.length === 0) {
-      const regionTip =
-        settings.regions.length > 0
-          ? " 지역 체크를 모두 해제(전국)한 뒤 설정 저장 → 다시 수집해 보세요."
-          : " 키워드·제외어를 완화한 뒤 다시 수집해 보세요.";
-      const message = `수집 0건 · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt} · 제외필터 ${filteredOut}.${regionTip} (API 키는 등록됨)`;
+      const tip =
+        apiTotalCount > 0
+          ? " API는 건수가 있으나 로컬 제외필터·매핑에서 걸러졌습니다."
+          : settings.regions.length > 0
+            ? " 지역 체크를 모두 해제(전국)한 뒤 설정 저장 → 다시 수집해 보세요."
+            : " 조회기간(최대 7일)·키워드·제외어를 확인한 뒤 다시 수집해 보세요.";
+      const message = `수집 0건 · API totalCount ${apiTotalCount} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt} · 제외필터 ${filteredOut}.${tip} (API 키는 등록됨)`;
       await markCollectResult({ ok: true, message, useServiceRole });
       return {
         ok: true,
@@ -172,12 +180,13 @@ export async function runBidCollect(options?: {
         updated: 0,
         unchanged: 0,
         filteredOut,
+        apiTotalCount,
       };
     }
 
     const upsert = await upsertCollectedBidItems(list, { useServiceRole });
     if (upsert.error) {
-      const message = `수집 저장 실패: ${upsert.error}`;
+      const message = `수집 저장 실패: ${upsert.error} · API totalCount ${apiTotalCount}`;
       await markCollectResult({ ok: false, message, useServiceRole });
       return {
         ok: false,
@@ -188,10 +197,11 @@ export async function runBidCollect(options?: {
         updated: upsert.updated,
         unchanged: upsert.skipped,
         filteredOut,
+        apiTotalCount,
       };
     }
 
-    const message = `수집 완료 · 조회 ${list.length}건 · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`;
+    const message = `수집 완료 · API totalCount ${apiTotalCount} · 저장대상 ${list.length}건 · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`;
     await markCollectResult({ ok: true, message, useServiceRole });
     return {
       ok: true,
@@ -202,6 +212,7 @@ export async function runBidCollect(options?: {
       updated: upsert.updated,
       unchanged: upsert.skipped,
       filteredOut,
+      apiTotalCount,
     };
   } catch (e) {
     const message =
@@ -218,6 +229,7 @@ export async function runBidCollect(options?: {
       updated: 0,
       unchanged: 0,
       filteredOut,
+      apiTotalCount,
     };
   }
 }

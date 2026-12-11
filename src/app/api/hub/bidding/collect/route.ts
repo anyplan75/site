@@ -56,6 +56,7 @@ export async function POST(request: Request) {
     updated: result.updated,
     unchanged: result.unchanged,
     filteredOut: result.filteredOut,
+    apiTotalCount: result.apiTotalCount,
     apiKeyConfigured: isNarajangteoApiKeyConfigured(),
   });
 }

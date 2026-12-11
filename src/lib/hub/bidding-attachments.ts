@@ -7,6 +7,7 @@ import JSZip from "jszip";
 import {
   BID_ATCH_FILE_OPERATION,
   BID_PUBLIC_INFO_BASE,
+  normalizeServiceKey,
 } from "@/lib/hub/bidding-api";
 import { getNarajangteoApiKey } from "@/lib/hub/bidding-env";
 import {
@@ -84,10 +85,8 @@ export async function fetchBidAttachments(input: {
     bidNtceOrd: input.bidNtceOrd,
     bsnsDivCd: BID_BIZ_BSNS_DIV_CD[input.bizType],
   });
-  // serviceKey 이중 인코딩 방지 (포털 키가 이미 % 인코딩된 경우)
-  const encodedKey = /%[0-9A-Fa-f]{2}/.test(key)
-    ? key
-    : encodeURIComponent(key);
+  // serviceKey: 디코드 후 1회 인코딩 (이중 인코딩 방지)
+  const encodedKey = encodeURIComponent(normalizeServiceKey(key));
   const url = `${BID_PUBLIC_INFO_BASE}/${BID_ATCH_FILE_OPERATION}?serviceKey=${encodedKey}&${qs}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
