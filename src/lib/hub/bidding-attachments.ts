@@ -76,7 +76,6 @@ export async function fetchBidAttachments(input: {
   if (!key) return [];
 
   const qs = new URLSearchParams({
-    serviceKey: key,
     type: "json",
     numOfRows: "50",
     pageNo: "1",
@@ -85,8 +84,11 @@ export async function fetchBidAttachments(input: {
     bidNtceOrd: input.bidNtceOrd,
     bsnsDivCd: BID_BIZ_BSNS_DIV_CD[input.bizType],
   });
-
-  const url = `${BID_PUBLIC_INFO_BASE}/${BID_ATCH_FILE_OPERATION}?${qs}`;
+  // serviceKey 이중 인코딩 방지 (포털 키가 이미 % 인코딩된 경우)
+  const encodedKey = /%[0-9A-Fa-f]{2}/.test(key)
+    ? key
+    : encodeURIComponent(key);
+  const url = `${BID_PUBLIC_INFO_BASE}/${BID_ATCH_FILE_OPERATION}?serviceKey=${encodedKey}&${qs}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
     cache: "no-store",

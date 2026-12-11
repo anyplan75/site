@@ -92,7 +92,12 @@ export function HubBidding({
   function runCollect() {
     startTransition(async () => {
       const res = await collectBidNoticesAction({}, new FormData());
-      setFlash(res.message ?? res.error ?? null);
+      const text = res.ok
+        ? (res.message ?? null)
+        : (res.error ?? res.message ?? "수집 실패");
+      setFlash(text);
+      // 신규 탭이 비어 보여도 전체가 있을 수 있음 → 전체로 전환
+      setTab("all");
       router.refresh();
     });
   }
@@ -152,18 +157,53 @@ export function HubBidding({
           </div>
         </div>
 
-        <p className="text-xs text-fg-muted">
-          API 키({apiKeyConfigured ? "등록됨" : "미등록"}) · 최근 수집:{" "}
-          {settings.lastCollectAt
-            ? formatBidDateTime(settings.lastCollectAt)
-            : "없음"}
-          {settings.lastCollectMessage
-            ? ` — ${settings.lastCollectMessage}`
-            : ""}
-          {mode === "mock" ? " · mock 미리보기" : ""}
-        </p>
+        <div
+          className={`rounded-md border px-3 py-2 text-sm ${
+            !apiKeyConfigured || settings.lastCollectOk === false
+              ? "border-red-400/50 text-red-400"
+              : "border-line text-fg-muted"
+          }`}
+          role="status"
+        >
+          <p>
+            API 키:{" "}
+            <strong className="text-fg">
+              {apiKeyConfigured ? "등록됨" : "미등록 (Vercel Production 확인)"}
+            </strong>
+            {" · "}
+            필터: 지역{" "}
+            {settings.regions.length > 0
+              ? `${settings.regions.length}개`
+              : "전국"}
+            , 키워드{" "}
+            {settings.keywords.length > 0
+              ? settings.keywords.slice(0, 5).join(", ")
+              : "없음"}
+            {settings.excludeKeywords.length > 0
+              ? `, 제외 ${settings.excludeKeywords.length}`
+              : ""}
+            {mode === "mock" ? " · mock 미리보기" : ""}
+          </p>
+          <p className="mt-1">
+            최근 수집:{" "}
+            {settings.lastCollectAt
+              ? formatBidDateTime(settings.lastCollectAt)
+              : "없음"}
+            {settings.lastCollectOk == null
+              ? ""
+              : settings.lastCollectOk
+                ? " · 성공"
+                : " · 실패"}
+            {settings.lastCollectMessage
+              ? ` — ${settings.lastCollectMessage}`
+              : ""}
+          </p>
+        </div>
         {flash ? (
-          <p className="text-sm text-fg-muted" role="status">
+          <p
+            className={`text-sm ${flash.includes("실패") || flash.includes("오류") || flash.includes("미설정") ? "text-red-400" : "text-fg"}`}
+            role="status"
+          >
             {flash}
           </p>
         ) : null}
@@ -219,7 +259,9 @@ export function HubBidding({
       {list.length === 0 ? (
         <p className="text-sm text-fg-muted">
           {byTab.length === 0
-            ? "이 탭에 공고가 없습니다. 수집 설정 후 「지금 즉시 수집」을 눌러 보세요."
+            ? notices.length === 0
+              ? "저장된 공고가 없습니다. 「수집 설정」에서 키워드·지역을 비우거나 완화한 뒤 「지금 즉시 수집」을 다시 눌러 보세요. 위 배너에 최근 수집 건수·오류가 표시됩니다."
+              : "이 탭에 공고가 없습니다. 「전체」 탭을 확인해 보세요."
             : "검색 결과가 없습니다."}
         </p>
       ) : (

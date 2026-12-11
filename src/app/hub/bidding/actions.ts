@@ -10,7 +10,6 @@ import {
   updateBidNoticeMemo,
   updateBidNoticeStatus,
 } from "@/lib/hub/bidding";
-import { isNarajangteoApiKeyConfigured } from "@/lib/hub/bidding-env";
 import {
   BID_BIZ_TYPES,
   isBidBizType,
@@ -85,7 +84,7 @@ export async function collectBidNoticesAction(
     return {
       ok: false,
       error: result.message,
-      message: `키 설정 여부: ${isNarajangteoApiKeyConfigured() ? "있음" : "없음"}`,
+      message: result.message,
     };
   }
 
