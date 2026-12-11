@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { useHubRole } from "@/components/hub/HubRoleContext";
+import { useHubAppMode } from "@/components/hub/useHubAppMode";
 import {
   DOCUMENT_SOURCE_LABEL,
   HUB_VISIBILITY_LABEL,
@@ -31,6 +32,7 @@ export function HubDocumentDetail({
   mode,
 }: HubDocumentDetailProps) {
   const { role } = useHubRole();
+  const isApp = useHubAppMode();
   const [state, formAction, pending] = useActionState<
     DocumentFormState,
     FormData
@@ -108,8 +110,9 @@ export function HubDocumentDetail({
             <p>
               <a
                 href={openHref}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...(isApp
+                  ? {}
+                  : { target: "_blank", rel: "noopener noreferrer" })}
                 className="text-accent transition-opacity hover:opacity-80"
               >
                 {doc.sourceType === "file" || doc.storagePath
