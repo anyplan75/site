@@ -58,33 +58,55 @@ export function isBidBizType(value: string): value is BidBizType {
 }
 
 /** 참가제한지역코드 (prtcptLmtRgnCd) — 요청 필터 */
-export const BID_REGION_OPTIONS: { code: string; label: string }[] = [
-  { code: "00", label: "전국" },
-  { code: "11", label: "서울특별시" },
-  { code: "26", label: "부산광역시" },
-  { code: "27", label: "대구광역시" },
-  { code: "28", label: "인천광역시" },
-  { code: "29", label: "광주광역시" },
-  { code: "30", label: "대전광역시" },
-  { code: "31", label: "울산광역시" },
-  { code: "36", label: "세종특별자치시" },
-  { code: "41", label: "경기도" },
-  { code: "51", label: "강원특별자치도" },
-  { code: "43", label: "충청북도" },
-  { code: "44", label: "충청남도" },
-  { code: "52", label: "전북특별자치도" },
-  { code: "46", label: "전라남도" },
-  { code: "47", label: "경상북도" },
-  { code: "48", label: "경상남도" },
-  { code: "50", label: "제주도" },
-  { code: "12", label: "전남광주통합특별시" },
-  { code: "99", label: "기타" },
+export const BID_REGION_OPTIONS: {
+  code: string;
+  label: string;
+  /** 목록 탭용 짧은 이름 */
+  short: string;
+}[] = [
+  { code: "00", label: "전국", short: "전국" },
+  { code: "11", label: "서울특별시", short: "서울" },
+  { code: "26", label: "부산광역시", short: "부산" },
+  { code: "27", label: "대구광역시", short: "대구" },
+  { code: "28", label: "인천광역시", short: "인천" },
+  { code: "29", label: "광주광역시", short: "광주" },
+  { code: "30", label: "대전광역시", short: "대전" },
+  { code: "31", label: "울산광역시", short: "울산" },
+  { code: "36", label: "세종특별자치시", short: "세종" },
+  { code: "41", label: "경기도", short: "경기" },
+  { code: "51", label: "강원특별자치도", short: "강원" },
+  { code: "43", label: "충청북도", short: "충북" },
+  { code: "44", label: "충청남도", short: "충남" },
+  { code: "52", label: "전북특별자치도", short: "전북" },
+  { code: "46", label: "전라남도", short: "전남" },
+  { code: "47", label: "경상북도", short: "경북" },
+  { code: "48", label: "경상남도", short: "경남" },
+  { code: "50", label: "제주도", short: "제주" },
+  { code: "12", label: "전남광주통합특별시", short: "광주전남" },
+  { code: "99", label: "기타", short: "기타" },
 ];
 
 export function regionLabelForCode(code: string): string {
   return (
     BID_REGION_OPTIONS.find((r) => r.code === code)?.label ?? code.trim()
   );
+}
+
+/** 공고 regionLabel → 탭 키(짧은 이름). 매칭 안 되면 원문 trim */
+export function regionTabKey(regionLabel: string): string {
+  const raw = regionLabel.trim() || "전국";
+  const hit = BID_REGION_OPTIONS.find(
+    (r) =>
+      raw === r.label ||
+      raw === r.short ||
+      raw.includes(r.short) ||
+      r.label.includes(raw),
+  );
+  return hit?.short ?? raw;
+}
+
+export function shortRegionLabel(regionLabel: string): string {
+  return regionTabKey(regionLabel);
 }
 
 export type BidSettings = {
