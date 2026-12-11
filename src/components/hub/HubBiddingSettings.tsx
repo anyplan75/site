@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import {
@@ -16,6 +16,10 @@ import type { BidCompanyProfile } from "@/lib/hub/bidding-ai";
 import {
   BID_BIZ_LABEL,
   BID_BIZ_TYPES,
+  BID_HQ_REGION_CODE,
+  BID_HQ_REGION_LABEL,
+  BID_PURPOSE_BUSINESS_TEXT,
+  BID_PURPOSE_KEYWORDS_PRESET,
   BID_REGION_OPTIONS,
   formatBidDateTime,
   type BidSettings,
@@ -45,6 +49,15 @@ export function HubBiddingSettings({
     saveBidCompanyProfileAction,
     {},
   );
+  const [regionCodes, setRegionCodes] = useState<string[]>(() =>
+    settings.regions.length > 0 ? settings.regions : [BID_HQ_REGION_CODE],
+  );
+  const [keywordsText, setKeywordsText] = useState(() =>
+    (settings.keywords.length > 0
+      ? settings.keywords
+      : BID_PURPOSE_KEYWORDS_PRESET
+    ).join("\n"),
+  );
 
   useEffect(() => {
     if (!allowed) router.replace("/hub");
@@ -53,6 +66,11 @@ export function HubBiddingSettings({
   useEffect(() => {
     if (state.ok) router.refresh();
   }, [state.ok, router]);
+
+  function applyHqPurposePreset() {
+    setRegionCodes([BID_HQ_REGION_CODE]);
+    setKeywordsText(BID_PURPOSE_KEYWORDS_PRESET.join("\n"));
+  }
 
   if (!allowed) {
     return (
@@ -75,8 +93,13 @@ export function HubBiddingSettings({
           수집 설정
         </h1>
         <p className="text-base text-fg-muted">
-          지역·키워드로 나라장터 PPSSrch를 조회합니다. 조회기간은 API 한도상
-          최대 7일입니다.
+          본점({BID_HQ_REGION_LABEL} 전체·제주·서귀포)과 목적사업 키워드로
+          「제주」·「전국(제주참여가능)」 두 목록을 모읍니다. 키워드·업종은
+          같고 지역만 다릅니다. 무제한 전국 수집은 하지 않습니다. 조회기간은
+          API 한도상 최대 7일입니다.
+        </p>
+        <p className="text-xs text-fg-muted leading-relaxed">
+          목적사업: {BID_PURPOSE_BUSINESS_TEXT}
         </p>
         <p className="text-xs text-fg-muted">
           NARAJANGTEO_API_KEY: {apiKeyConfigured ? "등록됨" : "미등록"} · 최근
@@ -103,6 +126,23 @@ export function HubBiddingSettings({
       </header>
 
       <form action={action} className="space-y-8">
+        {canEdit ? (
+          <div className="rounded-md border border-line px-3 py-3 space-y-2">
+            <p className="text-sm font-medium text-fg">프리셋</p>
+            <p className="text-xs text-fg-muted">
+              본점 권역({BID_HQ_REGION_LABEL} 전체) + 목적사업 키워드를 한 번에
+              채웁니다. 저장 버튼을 눌러야 DB에 반영됩니다.
+            </p>
+            <button
+              type="button"
+              onClick={applyHqPurposePreset}
+              className="rounded-md border border-accent px-3 py-1.5 text-sm text-accent transition-opacity hover:opacity-80"
+            >
+              목적사업·제주도 본점 적용
+            </button>
+          </div>
+        ) : null}
+
         <fieldset className="space-y-3" disabled={!canEdit}>
           <legend className="text-sm font-medium text-fg">업무구분</legend>
           <div className="flex flex-wrap gap-3">
@@ -125,18 +165,23 @@ export function HubBiddingSettings({
             참가제한지역
           </legend>
           <p className="text-xs text-fg-muted">
-            <strong className="text-fg">기본·권장: 선택 없음 = 전국</strong>
-            입니다. 제주·서귀포 등 특정 지역만 볼 때만 체크하세요. 지역을 하나만
-            켜 두면 수집이 0건이 되기 쉽습니다.
+            <strong className="text-fg">
+              기본: {BID_HQ_REGION_LABEL}(코드 {BID_HQ_REGION_CODE})
+            </strong>
+            — 「제주」목록용(제주·서귀포). 「전국(제주참여가능)」은 같은
+            키워드로 별도 수집합니다. 지역을 비우면 제주도로 강제됩니다.
           </p>
-          {settings.regions.length > 0 ? (
-            <p className="text-xs text-accent">
-              현재 {settings.regions.length}개 지역이 저장되어 있습니다. 전국으로
-              돌리려면 아래 체크를 모두 해제한 뒤 저장하세요.
-            </p>
-          ) : (
-            <p className="text-xs text-fg-muted">현재: 전국 (지역 필터 없음)</p>
-          )}
+          <p className="text-xs text-fg-muted">
+            현재 선택:{" "}
+            {regionCodes.length === 0
+              ? `${BID_HQ_REGION_LABEL} (미선택 시 강제)`
+              : regionCodes
+                  .map(
+                    (c) =>
+                      BID_REGION_OPTIONS.find((r) => r.code === c)?.label ?? c,
+                  )
+                  .join(", ")}
+          </p>
           <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
             {BID_REGION_OPTIONS.filter((r) => r.code !== "00").map((r) => (
               <label
@@ -147,7 +192,14 @@ export function HubBiddingSettings({
                   type="checkbox"
                   name="regions"
                   value={r.code}
-                  defaultChecked={settings.regions.includes(r.code)}
+                  checked={regionCodes.includes(r.code)}
+                  onChange={(e) => {
+                    setRegionCodes((prev) =>
+                      e.target.checked
+                        ? [...prev, r.code]
+                        : prev.filter((c) => c !== r.code),
+                    );
+                  }}
                 />
                 {r.label}
               </label>
@@ -157,14 +209,15 @@ export function HubBiddingSettings({
 
         <label className="block space-y-2">
           <span className="text-sm font-medium text-fg">
-            포함 키워드 (줄 또는 쉼표)
+            포함 키워드 (줄 또는 쉼표) · 목적사업
           </span>
           <textarea
             name="keywords"
-            rows={3}
+            rows={6}
             disabled={!canEdit}
-            defaultValue={settings.keywords.join("\n")}
-            placeholder={"영상\n음향\nLED"}
+            value={keywordsText}
+            onChange={(e) => setKeywordsText(e.target.value)}
+            placeholder={BID_PURPOSE_KEYWORDS_PRESET.slice(0, 5).join("\n")}
             className="w-full rounded-md border border-line bg-transparent px-3 py-2 text-sm text-fg outline-none focus:border-accent disabled:opacity-50"
           />
         </label>
@@ -260,7 +313,11 @@ export function HubBiddingSettings({
               name="regionsText"
               rows={2}
               disabled={!canEdit}
-              defaultValue={profile.regions}
+              defaultValue={
+                profile.regions.trim()
+                  ? profile.regions
+                  : "제주특별자치도(제주·서귀포)"
+              }
               className="w-full rounded-md border border-line bg-transparent px-3 py-2 outline-none focus:border-accent disabled:opacity-50"
             />
           </label>

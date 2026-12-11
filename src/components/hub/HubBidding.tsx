@@ -18,6 +18,8 @@ import {
 import { canAccessBidding, canManageBiddingCollect } from "@/lib/hub/roles";
 import {
   BID_BIZ_LABEL,
+  BID_COLLECT_SCOPE_LABEL,
+  BID_COLLECT_SCOPES,
   BID_REGION_OPTIONS,
   BID_STATUSES,
   BID_STATUS_LABEL,
@@ -27,12 +29,14 @@ import {
   isBidDeadlineSoon,
   noticeRegionTabKey,
   noticeShortRegion,
+  type BidCollectScope,
   type BidNoticeRecord,
   type BidSettings,
   type BidStatus,
 } from "@/lib/hub/bidding-shared";
 
 type TabId = BidStatus | "all";
+type ScopeTabId = BidCollectScope;
 
 type SortId =
   | "deadline_asc"
@@ -144,8 +148,9 @@ export function HubBidding({
   const router = useRouter();
   const allowed = canAccessBidding(role);
   const canCollect = canManageBiddingCollect(role);
+  const [scopeTab, setScopeTab] = useState<ScopeTabId>("jeju");
   const [tab, setTab] = useState<TabId>("new");
-  /** "all" = 전체(전국 포함), 그 외는 시·도 short */
+  /** "all" = 전체(전국 포함), 그 외는 시·도 short — 전국(제주참여가능) 목록에서만 */
   const [regionTab, setRegionTab] = useState<string>("all");
   const [sort, setSort] = useState<SortId>("deadline_asc");
   const [query, setQuery] = useState("");
@@ -165,8 +170,10 @@ export function HubBidding({
     );
   }
 
+  const byScope = notices.filter((n) => n.collectScope === scopeTab);
+
   const byStatus =
-    tab === "all" ? notices : notices.filter((n) => n.status === tab);
+    tab === "all" ? byScope : byScope.filter((n) => n.status === tab);
 
   // 시·도만 탭 — 참가제한이 전국이어도 기관명에서 시·도 추론
   const regionOrder = new Map(
@@ -305,8 +312,8 @@ export function HubBidding({
               입찰
             </h1>
             <p className="max-w-xl text-base text-fg-muted">
-              나라장터 공고를 모아 팀과 공유합니다. 사업자등록증·통장 등 민감
-              고정서류는 서버에 올리지 않습니다.
+              목적사업 키워드로 「제주」와 「전국(제주참여가능)」을 따로 모읍니다.
+              사업자등록증·통장 등 민감 고정서류는 서버에 올리지 않습니다.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -361,10 +368,10 @@ export function HubBidding({
               {apiKeyConfigured ? "등록됨" : "미등록 (Vercel Production 확인)"}
             </strong>
             {" · "}
-            필터: 지역{" "}
+            필터: 제주지역{" "}
             {settings.regions.length > 0
-              ? `${settings.regions.length}개`
-              : "전국"}
+              ? settings.regions.join(",")
+              : "50(강제)"}
             , 키워드{" "}
             {settings.keywords.length > 0
               ? settings.keywords.slice(0, 5).join(", ")
@@ -372,6 +379,13 @@ export function HubBidding({
             {settings.excludeKeywords.length > 0
               ? `, 제외 ${settings.excludeKeywords.length}`
               : ""}
+            {" · "}
+            목록 제주{" "}
+            {notices.filter((n) => n.collectScope === "jeju").length} · 전국개방{" "}
+            {
+              notices.filter((n) => n.collectScope === "nationwide_open")
+                .length
+            }
             {mode === "mock" ? " · mock 미리보기" : ""}
           </p>
           <p className="mt-1">
@@ -407,13 +421,44 @@ export function HubBidding({
       <div
         className="flex flex-wrap gap-2 border-b border-line pb-3"
         role="tablist"
+        aria-label="수집 범위"
+      >
+        {BID_COLLECT_SCOPES.map((scope) => {
+          const count = notices.filter((n) => n.collectScope === scope).length;
+          const active = scopeTab === scope;
+          return (
+            <button
+              key={scope}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setScopeTab(scope);
+                setRegionTab("all");
+              }}
+              className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                active
+                  ? "bg-accent-soft text-accent"
+                  : "text-fg-muted hover:text-fg"
+              }`}
+            >
+              {BID_COLLECT_SCOPE_LABEL[scope]}
+              <span className="ml-1 text-xs opacity-70">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className="flex flex-wrap gap-2 border-b border-line pb-3"
+        role="tablist"
         aria-label="입찰 상태"
       >
         {TABS.map((t) => {
           const count =
             t.id === "all"
-              ? notices.length
-              : notices.filter((n) => n.status === t.id).length;
+              ? byScope.length
+              : byScope.filter((n) => n.status === t.id).length;
           const active = tab === t.id;
           return (
             <button
