@@ -1,6 +1,10 @@
 /**
  * 나라장터 공고 수집 오케스트레이션.
  * 키 값은 로그·메시지에 넣지 않습니다.
+ *
+ * 두 목록을 같은 목적사업 키워드·업종으로 수집합니다.
+ * - jeju: 설정 지역(기본 제주도 50)
+ * - nationwide_open: 지역 조건 없이 조회 후, 제주 업체 참여 가능만 남김
  */
 
 import {
@@ -16,8 +20,11 @@ import {
   upsertCollectedBidItems,
 } from "@/lib/hub/bidding";
 import {
+  BID_HQ_REGION_CODE,
   isBidBizType,
+  isNationwideOpenForJeju,
   type BidBizType,
+  type BidCollectScope,
   type BidSettings,
 } from "@/lib/hub/bidding-shared";
 
@@ -30,7 +37,7 @@ export type CollectResult = {
   updated: number;
   unchanged: number;
   filteredOut: number;
-  /** 조건별 API totalCount 합(업무×지역×키워드). 배너·진단용 */
+  /** 조건별 API totalCount 합(업무×지역×키워드×범위). 배너·진단용 */
   apiTotalCount: number;
 };
 
@@ -49,12 +56,29 @@ function dedupeKey(item: BidApiItem): string {
   return `${item.bizType}|${item.bidNtceNo}|${item.bidNtceOrd}`;
 }
 
+/** 겹치면 제주 목록을 우선 */
+function preferScope(
+  prev: BidCollectScope | undefined,
+  next: BidCollectScope,
+): BidCollectScope {
+  if (prev === "jeju" || next === "jeju") return "jeju";
+  return next;
+}
+
+type FetchPass = {
+  scope: BidCollectScope;
+  /** 빈 배열이면 지역 조건 없이 조회 */
+  regions: string[];
+  maxPages: number;
+  /** nationwide_open만 로컬 필터 */
+  requireNationwideOpen: boolean;
+};
+
 /**
  * 설정 기반 수집.
  * - 키 없으면 skipped=true (모의/배포 전 UI용)
- * - 지역: 코드별 요청 (응답에 지역명 없을 수 있어 요청 힌트 저장)
- * - 키워드: API bidNtceNm 부분검색 OR 로컬 필터
- * - 제외키워드: 로컬 필터
+ * - 키워드·업종은 제주·전국(제주참여가능) 공통
+ * - 지역만 다름 (제주 코드 vs 전국 개방 필터)
  */
 export async function runBidCollect(options?: {
   settings?: BidSettings;
@@ -106,11 +130,29 @@ export async function runBidCollect(options?: {
     };
   }
 
+  // 목적사업 키워드 필수 — 빈 키워드로 전국 무제한 수집 금지
+  if (settings.keywords.length === 0) {
+    const message =
+      "목적사업 키워드가 없습니다. 수집 설정에서 키워드를 넣은 뒤 다시 수집해 주세요.";
+    await markCollectResult({ ok: false, message, useServiceRole });
+    return {
+      ok: false,
+      skipped: false,
+      message,
+      fetched: 0,
+      inserted: 0,
+      updated: 0,
+      unchanged: 0,
+      filteredOut: 0,
+      apiTotalCount: 0,
+    };
+  }
+
   const { inqryBgnDt, inqryEndDt } = buildLookbackWindow(settings.lookbackDays);
-  const regions =
-    settings.regions.length > 0 ? settings.regions : [""]; // "" = 전국(필터 없음)
-  const keywords =
-    settings.keywords.length > 0 ? settings.keywords : [""];
+  // 제주 목록: 지역 미설정이면 본점 권역(제주도 전체)으로 강제
+  const jejuRegions =
+    settings.regions.length > 0 ? settings.regions : [BID_HQ_REGION_CODE];
+  const keywords = settings.keywords;
 
   const bag = new Map<string, BidApiItem>();
   let filteredOut = 0;
@@ -118,72 +160,102 @@ export async function runBidCollect(options?: {
 
   const filterHintEarly = [
     `업무 ${bizTypes.join(",")}`,
-    settings.regions.length ? `지역 ${settings.regions.length}개` : "지역 전국",
-    settings.keywords.length
-      ? `키워드 ${settings.keywords.length}개`
-      : "키워드 없음",
+    `제주지역 ${jejuRegions.join(",")}`,
+    `키워드 ${keywords.length}개`,
+    "제주+전국(제주참여가능)",
   ].join(" · ");
 
+  const passes: FetchPass[] = [
+    {
+      scope: "jeju",
+      regions: jejuRegions,
+      maxPages: 6,
+      requireNationwideOpen: false,
+    },
+    {
+      scope: "nationwide_open",
+      regions: [],
+      // 키워드×업종만으로도 페이지가 많아 타임아웃 방지
+      maxPages: 4,
+      requireNationwideOpen: true,
+    },
+  ];
+
   try {
-    // 조회 시작 즉시 배너 — 타임아웃 전에 기간·필터를 남김
     await markCollectResult({
       ok: true,
       message: `수집 시작 · ${filterHintEarly} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
       useServiceRole,
     });
 
-    for (const bizType of bizTypes) {
-      for (const region of regions) {
-        for (const keyword of keywords) {
-          // UI/cron 공통: 페이지 상한으로 함수 타임아웃 전에 totalCount·일부 저장 보장
-          const page = await fetchAllBidPpsPages(
-            {
-              bizType,
-              inqryBgnDt,
-              inqryEndDt,
-              inqryDiv: "1",
-              bidNtceNm: keyword || undefined,
-              prtcptLmtRgnCd: region || undefined,
-              numOfRows: 100,
-            },
-            8,
-          );
-          apiTotalCount += page.apiTotalCount;
-          await markCollectResult({
-            ok: true,
-            message: `수집 중 · ${bizType} API totalCount ${page.apiTotalCount} (누적 ${apiTotalCount}) · 수신 ${page.items.length} · ${filterHintEarly} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
-            useServiceRole,
-          });
+    for (const pass of passes) {
+      const regionLoop =
+        pass.regions.length > 0 ? pass.regions : [""];
 
-          for (const item of page.items) {
-            if (matchesExclude(item.title, settings.excludeKeywords)) {
-              filteredOut += 1;
-              continue;
+      for (const bizType of bizTypes) {
+        for (const region of regionLoop) {
+          for (const keyword of keywords) {
+            const page = await fetchAllBidPpsPages(
+              {
+                bizType,
+                inqryBgnDt,
+                inqryEndDt,
+                inqryDiv: "1",
+                bidNtceNm: keyword || undefined,
+                prtcptLmtRgnCd: region || undefined,
+                numOfRows: 100,
+              },
+              pass.maxPages,
+            );
+            apiTotalCount += page.apiTotalCount;
+            await markCollectResult({
+              ok: true,
+              message: `수집 중 · ${pass.scope}/${bizType} API totalCount ${page.apiTotalCount} (누적 ${apiTotalCount}) · 수신 ${page.items.length} · ${filterHintEarly} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
+              useServiceRole,
+            });
+
+            for (const item of page.items) {
+              if (matchesExclude(item.title, settings.excludeKeywords)) {
+                filteredOut += 1;
+                continue;
+              }
+              if (!matchesAnyKeyword(item.title, keywords)) {
+                filteredOut += 1;
+                continue;
+              }
+              if (
+                pass.requireNationwideOpen &&
+                !isNationwideOpenForJeju({
+                  regionLabel: item.regionLabel,
+                  dminsttNm: item.dminsttNm,
+                  ntceInsttNm: item.ntceInsttNm,
+                  raw: item.raw,
+                })
+              ) {
+                filteredOut += 1;
+                continue;
+              }
+
+              const key = dedupeKey(item);
+              const prev = bag.get(key);
+              const scope = preferScope(prev?.collectScope, pass.scope);
+              bag.set(key, { ...item, collectScope: scope });
             }
-            // 키워드를 API에 안 넣은 경우(빈 문자열 루프) 로컬 OR 필터
-            if (
-              settings.keywords.length > 0 &&
-              !keyword &&
-              !matchesAnyKeyword(item.title, settings.keywords)
-            ) {
-              filteredOut += 1;
-              continue;
-            }
-            bag.set(dedupeKey(item), item);
           }
         }
       }
     }
 
     const list = [...bag.values()];
+    const jejuCount = list.filter((x) => x.collectScope === "jeju").length;
+    const openCount = list.filter(
+      (x) => x.collectScope === "nationwide_open",
+    ).length;
     const filterHint = [
       `업무 ${bizTypes.join(",")}`,
-      settings.regions.length
-        ? `지역 ${settings.regions.length}개`
-        : "지역 전국",
-      settings.keywords.length
-        ? `키워드 ${settings.keywords.length}개(${settings.keywords.slice(0, 3).join("/")})`
-        : "키워드 없음",
+      `제주지역 ${jejuRegions.length}개`,
+      `키워드 ${keywords.length}개(${keywords.slice(0, 3).join("/")})`,
+      `제주 ${jejuCount}·전국개방 ${openCount}`,
     ].join(" · ");
 
     async function remember(ok: boolean, message: string): Promise<string> {
@@ -194,7 +266,6 @@ export async function runBidCollect(options?: {
       return message;
     }
 
-    // upsert 전에 배너 갱신 — 대량 저장 중 타임아웃 돼도 조회 결과는 남김
     if (list.length > 0) {
       await remember(
         true,
@@ -205,10 +276,8 @@ export async function runBidCollect(options?: {
     if (list.length === 0) {
       const tip =
         apiTotalCount > 0
-          ? " API는 건수가 있으나 로컬 제외필터·매핑에서 걸러졌습니다."
-          : settings.regions.length > 0
-            ? " 지역 체크를 모두 해제(전국)한 뒤 설정 저장 → 다시 수집해 보세요."
-            : " 조회기간(최대 7일)·키워드·제외어를 확인한 뒤 다시 수집해 보세요.";
+          ? " API는 건수가 있으나 로컬 제외필터·제주참여가능 판별·매핑에서 걸러졌습니다."
+          : " 조회기간(최대 7일)·목적사업 키워드·제외어를 확인한 뒤 다시 수집해 보세요.";
       const message = await remember(
         true,
         `수집 0건 · API totalCount ${apiTotalCount} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt} · 제외필터 ${filteredOut}.${tip} (API 키는 등록됨)`,
@@ -247,7 +316,7 @@ export async function runBidCollect(options?: {
 
     const message = await remember(
       true,
-      `수집 완료 · API totalCount ${apiTotalCount} · 저장대상 ${list.length}건 · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
+      `수집 완료 · API totalCount ${apiTotalCount} · 저장대상 ${list.length}건(제주 ${jejuCount}·전국개방 ${openCount}) · 신규 ${upsert.inserted} · 변경 ${upsert.updated} · 동일 ${upsert.skipped} · 제외필터 ${filteredOut} · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
     );
     return {
       ok: true,
@@ -263,7 +332,6 @@ export async function runBidCollect(options?: {
   } catch (e) {
     const message =
       e instanceof Error ? e.message : "나라장터 수집 중 오류가 발생했습니다.";
-    // 키 값이 메시지에 섞이지 않도록 길이만 가드
     const safe = message.replace(/serviceKey=[^&\s]+/gi, "serviceKey=***");
     const remembered = await markCollectResult({
       ok: false,

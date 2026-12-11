@@ -5,13 +5,14 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { isServiceRoleConfigured } from "@/lib/supabase/env";
 import {
   isBidBizType,
+  isBidCollectScope,
   isBidStatus,
   type BidAnalysisRecord,
   type BidNoticeRecord,
 } from "@/lib/hub/bidding-shared";
 
 const NOTICE_SELECT =
-  "id, bid_ntce_no, bid_ntce_ord, biz_type, title, ntce_instt_nm, dminstt_nm, region_label, budget_amount, presmpt_price, bid_ntce_dt, bid_clse_dt, openg_dt, detail_url, notice_url, ntce_kind_nm, bid_methd_nm, cntrct_cncls_mthd_nm, status, assignee_memo, collected_at, updated_at";
+  "id, bid_ntce_no, bid_ntce_ord, biz_type, title, ntce_instt_nm, dminstt_nm, region_label, budget_amount, presmpt_price, bid_ntce_dt, bid_clse_dt, openg_dt, detail_url, notice_url, ntce_kind_nm, bid_methd_nm, cntrct_cncls_mthd_nm, status, collect_scope, assignee_memo, collected_at, updated_at";
 
 /**
  * 로컬 assembler용 패키지 API.
@@ -82,6 +83,9 @@ export async function GET(request: Request) {
     bidMethdNm: String(row.bid_methd_nm ?? ""),
     cntrctCnclsMthdNm: String(row.cntrct_cncls_mthd_nm ?? ""),
     status: isBidStatus(status) ? status : "new",
+    collectScope: isBidCollectScope(String(row.collect_scope ?? ""))
+      ? (row.collect_scope as "jeju" | "nationwide_open")
+      : "jeju",
     assigneeMemo: String(row.assignee_memo ?? ""),
     collectedAt: String(row.collected_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),

@@ -18,10 +18,12 @@ import type { BidAttachmentMeta } from "@/lib/hub/bidding-attachments";
 import {
   DEFAULT_BID_SETTINGS,
   isBidBizType,
+  isBidCollectScope,
   isBidStatus,
   type BidAnalysisRecord,
   type BidAnalysisStatus,
   type BidBizType,
+  type BidCollectScope,
   type BidNoticeRecord,
   type BidSettings,
   type BidStatus,
@@ -31,7 +33,7 @@ const SQL_HINT =
   "입찰 테이블이 없습니다. npm run db:push 로 마이그레이션을 적용했는지 확인해 주세요.";
 
 const NOTICE_SELECT =
-  "id, bid_ntce_no, bid_ntce_ord, biz_type, title, ntce_instt_nm, dminstt_nm, region_label, budget_amount, presmpt_price, bid_ntce_dt, bid_clse_dt, openg_dt, detail_url, notice_url, ntce_kind_nm, bid_methd_nm, cntrct_cncls_mthd_nm, status, assignee_memo, collected_at, updated_at";
+  "id, bid_ntce_no, bid_ntce_ord, biz_type, title, ntce_instt_nm, dminstt_nm, region_label, budget_amount, presmpt_price, bid_ntce_dt, bid_clse_dt, openg_dt, detail_url, notice_url, ntce_kind_nm, bid_methd_nm, cntrct_cncls_mthd_nm, status, collect_scope, assignee_memo, collected_at, updated_at";
 
 type NoticeRow = {
   id: string;
@@ -53,6 +55,7 @@ type NoticeRow = {
   bid_methd_nm: string;
   cntrct_cncls_mthd_nm: string;
   status: string;
+  collect_scope: string | null;
   assignee_memo: string;
   collected_at: string;
   updated_at: string;
@@ -90,6 +93,10 @@ function toNum(v: number | string | null): number | null {
 function rowToNotice(row: NoticeRow): BidNoticeRecord {
   const biz = isBidBizType(row.biz_type) ? row.biz_type : "servc";
   const status = isBidStatus(row.status) ? row.status : "new";
+  const rawScope = row.collect_scope ?? "";
+  const collectScope: BidCollectScope = isBidCollectScope(rawScope)
+    ? rawScope
+    : "jeju";
   return {
     id: row.id,
     bidNtceNo: row.bid_ntce_no,
@@ -110,6 +117,7 @@ function rowToNotice(row: NoticeRow): BidNoticeRecord {
     bidMethdNm: row.bid_methd_nm ?? "",
     cntrctCnclsMthdNm: row.cntrct_cncls_mthd_nm ?? "",
     status,
+    collectScope,
     assigneeMemo: row.assignee_memo ?? "",
     collectedAt: row.collected_at,
     updatedAt: row.updated_at,
@@ -140,6 +148,7 @@ export function contentHashForItem(item: BidApiItem): string {
     item.bidNtceNo,
     item.bidNtceOrd,
     item.bizType,
+    item.collectScope ?? "jeju",
     item.title,
     item.ntceInsttNm,
     item.dminsttNm,
@@ -450,6 +459,7 @@ export async function upsertCollectedBidItems(
           ntce_kind_nm: item.ntceKindNm,
           bid_methd_nm: item.bidMethdNm,
           cntrct_cncls_mthd_nm: item.cntrctCnclsMthdNm,
+          collect_scope: item.collectScope ?? "jeju",
           content_hash: hash,
           raw_snapshot: item.raw,
           collected_at: now,

@@ -48,6 +48,8 @@ export type BidApiItem = {
   bidMethdNm: string;
   cntrctCnclsMthdNm: string;
   bizType: BidBizType;
+  /** 제주 제한 vs 전국(제주참여가능). 수집 오케스트레이션에서 부여 */
+  collectScope?: "jeju" | "nationwide_open";
   raw: Record<string, unknown>;
 };
 

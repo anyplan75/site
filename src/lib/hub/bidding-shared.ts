@@ -220,6 +220,8 @@ export type BidNoticeRecord = {
   bidMethdNm: string;
   cntrctCnclsMthdNm: string;
   status: BidStatus;
+  /** 제주 제한 vs 전국(제주참여가능) */
+  collectScope: BidCollectScope;
   assigneeMemo: string;
   collectedAt: string;
   updatedAt: string;
@@ -250,10 +252,63 @@ export type BidAnalysisRecord = {
   updatedAt: string;
 };
 
-/** 기본 수집 설정 — 지역·키워드는 비움(전국·전체 공고명). 제주 등은 UI에서만 선택 */
+/**
+ * 회사 목적사업 전문 (준님 원문).
+ * 행사/축제/공연 기획·대행, 음향·영상·조명·무대 임대·운영, 실시간 중계·영상 제작·편집,
+ * 영화·비디오물 제작, 사진 촬영·보정, 무대·전시 설치, 광고·시각도안, 전자상거래,
+ * 앱·소프트웨어 개발·유지보수, SW연동 하드웨어, 방송·음향·영상 설비 설계·구축·컨설팅 및 부대.
+ */
+export const BID_PURPOSE_BUSINESS_TEXT =
+  "행사/축제/공연 기획·대행, 음향·영상·조명·무대 임대·운영, 실시간 중계·영상 제작·편집, 영화·비디오물 제작, 사진 촬영·보정, 무대·전시 설치, 광고·시각도안, 전자상거래, 앱·소프트웨어 개발·유지보수, SW연동 하드웨어, 방송·음향·영상 설비 설계·구축·컨설팅 및 부대.";
+
+/**
+ * 목적사업 → 나라장터 bidNtceNm 부분검색용 키워드 프리셋.
+ * (너무 길면 수집 호출이 폭주하므로 핵심어만)
+ */
+export const BID_PURPOSE_KEYWORDS_PRESET: string[] = [
+  "행사",
+  "축제",
+  "공연",
+  "음향",
+  "영상",
+  "조명",
+  "무대",
+  "중계",
+  "영화",
+  "비디오",
+  "사진",
+  "전시",
+  "광고",
+  "전자상거래",
+  "소프트웨어",
+  "앱",
+  "방송",
+  "미디어",
+  "LED",
+  "렌탈",
+];
+
+/** 본점 권역 — 제주특별자치도 전체(제주·서귀포). API 코드 50 */
+export const BID_HQ_REGION_CODE = "50";
+export const BID_HQ_REGION_LABEL = "제주도";
+
+/** 수집 목록 구분 */
+export const BID_COLLECT_SCOPES = ["jeju", "nationwide_open"] as const;
+export type BidCollectScope = (typeof BID_COLLECT_SCOPES)[number];
+
+export const BID_COLLECT_SCOPE_LABEL: Record<BidCollectScope, string> = {
+  jeju: "제주",
+  nationwide_open: "전국(제주참여가능)",
+};
+
+export function isBidCollectScope(v: string): v is BidCollectScope {
+  return (BID_COLLECT_SCOPES as readonly string[]).includes(v);
+}
+
+/** 기본 수집 설정 — 제주도 전체 + 목적사업 키워드 (무제한 전국 수집 금지) */
 export const DEFAULT_BID_SETTINGS: BidSettings = {
-  regions: [],
-  keywords: [],
+  regions: [BID_HQ_REGION_CODE],
+  keywords: [...BID_PURPOSE_KEYWORDS_PRESET],
   excludeKeywords: [],
   bizTypes: ["servc", "thng"],
   lookbackDays: 7,
@@ -261,6 +316,38 @@ export const DEFAULT_BID_SETTINGS: BidSettings = {
   lastCollectOk: null,
   lastCollectMessage: "",
 };
+
+/**
+ * 제주 업체가 참여 가능한 전국·개방 공고인지.
+ * - 지역제한 없음/전국
+ * - 또는 지역명에 제주 포함(복수지역 등)
+ * - 특정 타 시·도만 제한이면 false
+ */
+export function isNationwideOpenForJeju(input: {
+  regionLabel: string;
+  dminsttNm?: string;
+  ntceInsttNm?: string;
+  raw?: Record<string, unknown>;
+}): boolean {
+  const label = (input.regionLabel || "").trim();
+  const rawNm =
+    input.raw && typeof input.raw.prtcptLmtRgnNm === "string"
+      ? input.raw.prtcptLmtRgnNm.trim()
+      : "";
+  const blob = `${label} ${rawNm}`;
+
+  if (!label || label === "전국" || label === "00" || /전국/.test(blob)) {
+    return true;
+  }
+  if (/제주/.test(blob)) return true;
+
+  const key = regionTabKey(label);
+  // 타 시·도만 명시된 참가제한 → 제주 업체 불가
+  if (key && key !== "제주") return false;
+
+  // 기관명만 제주인 경우는 「제주」목록·추론용이지, 전국개방 목록 기준은 아님
+  return !key;
+}
 
 /** Auth·DB 없을 때 UI 미리보기용 (고정 시각 — 프리렌더 안전) */
 export function listMockBidNotices(): BidNoticeRecord[] {
@@ -285,6 +372,7 @@ export function listMockBidNotices(): BidNoticeRecord[] {
       bidMethdNm: "전자입찰",
       cntrctCnclsMthdNm: "제한경쟁",
       status: "new",
+      collectScope: "nationwide_open",
       assigneeMemo: "",
       collectedAt: "2026-12-10T01:00:00.000Z",
       updatedAt: "2026-12-10T01:00:00.000Z",
@@ -295,9 +383,9 @@ export function listMockBidNotices(): BidNoticeRecord[] {
       bidNtceOrd: "000",
       bizType: "thng",
       title: "[모의] LED 디스플레이 구매",
-      ntceInsttNm: "△△시청",
-      dminsttNm: "△△시청",
-      regionLabel: "경기도",
+      ntceInsttNm: "제주특별자치도청",
+      dminsttNm: "제주특별자치도청",
+      regionLabel: "제주특별자치도",
       budgetAmount: 120_000_000,
       presmptPrice: 109_090_909,
       bidNtceDt: "2026-12-06T01:00:00.000Z",
@@ -309,6 +397,7 @@ export function listMockBidNotices(): BidNoticeRecord[] {
       bidMethdNm: "전자입찰",
       cntrctCnclsMthdNm: "일반경쟁",
       status: "watch",
+      collectScope: "jeju",
       assigneeMemo: "관심 — 렌탈 가능 여부 확인",
       collectedAt: "2026-12-07T01:00:00.000Z",
       updatedAt: "2026-12-10T01:00:00.000Z",
@@ -333,6 +422,7 @@ export function listMockBidNotices(): BidNoticeRecord[] {
       bidMethdNm: "전자입찰",
       cntrctCnclsMthdNm: "협상에의한계약",
       status: "join",
+      collectScope: "nationwide_open",
       assigneeMemo: "참여선택 — 제안서 초안 대기",
       collectedAt: "2026-12-10T01:00:00.000Z",
       updatedAt: "2026-12-11T01:00:00.000Z",
