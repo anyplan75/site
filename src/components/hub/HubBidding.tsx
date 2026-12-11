@@ -25,8 +25,8 @@ import {
   formatBidDateTime,
   isBidDeadlinePassed,
   isBidDeadlineSoon,
-  regionTabKey,
-  shortRegionLabel,
+  noticeRegionTabKey,
+  noticeShortRegion,
   type BidNoticeRecord,
   type BidSettings,
   type BidStatus,
@@ -168,7 +168,7 @@ export function HubBidding({
   const byStatus =
     tab === "all" ? notices : notices.filter((n) => n.status === tab);
 
-  // 시·도만 탭 (전국은 「전체」와 같아서 탭으로 안 둠)
+  // 시·도만 탭 — 참가제한이 전국이어도 기관명에서 시·도 추론
   const regionOrder = new Map(
     BID_REGION_OPTIONS.filter((r) => r.short !== "전국" && r.short !== "기타").map(
       (r, i) => [r.short, i] as const,
@@ -176,7 +176,7 @@ export function HubBidding({
   );
   const regionCounts = new Map<string, number>();
   for (const n of byStatus) {
-    const key = regionTabKey(n.regionLabel);
+    const key = noticeRegionTabKey(n);
     if (!key) continue;
     regionCounts.set(key, (regionCounts.get(key) ?? 0) + 1);
   }
@@ -193,7 +193,7 @@ export function HubBidding({
   const byRegion =
     activeRegion === "all"
       ? byStatus
-      : byStatus.filter((n) => regionTabKey(n.regionLabel) === activeRegion);
+      : byStatus.filter((n) => noticeRegionTabKey(n) === activeRegion);
 
   const filtered = byRegion.filter((n) =>
     matchesHubSearch(
@@ -556,7 +556,7 @@ export function HubBidding({
                     </p>
                     <p className="text-sm text-fg-muted">
                       {n.dminsttNm || n.ntceInsttNm || "기관 미상"}
-                      {` · ${shortRegionLabel(n.regionLabel)}`}
+                      {` · ${noticeShortRegion(n)}`}
                       {" · "}
                       {formatBidBudget(n.budgetAmount ?? n.presmptPrice)}
                     </p>

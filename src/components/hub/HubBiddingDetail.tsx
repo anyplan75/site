@@ -12,6 +12,7 @@ import {
   BID_STATUS_LABEL,
   formatBidBudget,
   formatBidDateTime,
+  noticeShortRegion,
   type BidAnalysisRecord,
   type BidNoticeRecord,
 } from "@/lib/hub/bidding-shared";
@@ -83,7 +84,8 @@ export function HubBiddingDetail({ notice, analysis, mode }: Props) {
           {notice.title}
         </h1>
         <p className="text-sm text-fg-muted">
-          {notice.dminsttNm || notice.ntceInsttNm} · {notice.regionLabel} ·{" "}
+          {notice.dminsttNm || notice.ntceInsttNm} ·{" "}
+          {noticeShortRegion(notice)} ·{" "}
           {formatBidBudget(notice.budgetAmount ?? notice.presmptPrice)} · 마감{" "}
           {formatBidDateTime(notice.bidClseDt)}
         </p>
