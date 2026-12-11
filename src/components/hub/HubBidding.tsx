@@ -91,11 +91,32 @@ export function HubBidding({
 
   function runCollect() {
     startTransition(async () => {
-      const res = await collectBidNoticesAction({}, new FormData());
-      const text = res.ok
-        ? (res.message ?? null)
-        : (res.error ?? res.message ?? "수집 실패");
-      setFlash(text);
+      // route maxDuration 활용 (서버 액션보다 긴 수집에 유리)
+      try {
+        const res = await fetch("/api/hub/bidding/collect", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          message?: string;
+          error?: string;
+          apiTotalCount?: number;
+        };
+        const text = data.ok
+          ? (data.message ?? null)
+          : (data.error ?? data.message ?? "수집 실패");
+        setFlash(text);
+      } catch {
+        // 폴백: 서버 액션
+        const res = await collectBidNoticesAction({}, new FormData());
+        setFlash(
+          res.ok
+            ? (res.message ?? null)
+            : (res.error ?? res.message ?? "수집 실패"),
+        );
+      }
       // 신규 탭이 비어 보여도 전체가 있을 수 있음 → 전체로 전환
       setTab("all");
       router.refresh();

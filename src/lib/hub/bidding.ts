@@ -375,7 +375,7 @@ export async function updateBidNoticeMemo(input: {
   }
 }
 
-/** 수집 upsert — service role( cron ) 또는 관리자 세션 */
+/** 수집 upsert — service role( cron ) 또는 관리자 세션 (청크 단위, N+1 제거) */
 export async function upsertCollectedBidItems(
   items: BidApiItem[],
   options?: { useServiceRole?: boolean },
@@ -393,73 +393,97 @@ export async function upsertCollectedBidItems(
     let updated = 0;
     let skipped = 0;
     const now = new Date().toISOString();
+    const CHUNK = 80;
 
-    for (const item of items) {
-      const hash = contentHashForItem(item);
-      const { data: existing } = await client
+    for (let i = 0; i < items.length; i += CHUNK) {
+      const chunk = items.slice(i, i + CHUNK);
+
+      // 공고번호 목록으로 좁힌 뒤 메모리에서 (번호·차수·업무) 매칭
+      const nos = [...new Set(chunk.map((x) => x.bidNtceNo))];
+      const { data: existingRows, error: selErr } = await client
         .from("hub_bid_notices")
-        .select("id, content_hash, status")
-        .eq("bid_ntce_no", item.bidNtceNo)
-        .eq("bid_ntce_ord", item.bidNtceOrd)
-        .eq("biz_type", item.bizType)
-        .maybeSingle();
+        .select("id, bid_ntce_no, bid_ntce_ord, biz_type, content_hash, status")
+        .in("bid_ntce_no", nos);
+      if (selErr) {
+        return { inserted, updated, skipped, error: selErr.message };
+      }
 
-      const row = {
-        bid_ntce_no: item.bidNtceNo,
-        bid_ntce_ord: item.bidNtceOrd,
-        biz_type: item.bizType,
-        title: item.title,
-        ntce_instt_nm: item.ntceInsttNm,
-        dminstt_nm: item.dminsttNm,
-        region_label: item.regionLabel,
-        budget_amount: item.budgetAmount,
-        presmpt_price: item.presmptPrice,
-        bid_ntce_dt: item.bidNtceDt,
-        bid_clse_dt: item.bidClseDt,
-        openg_dt: item.opengDt,
-        detail_url: item.detailUrl,
-        notice_url: item.noticeUrl,
-        ntce_kind_nm: item.ntceKindNm,
-        bid_methd_nm: item.bidMethdNm,
-        cntrct_cncls_mthd_nm: item.cntrctCnclsMthdNm,
-        content_hash: hash,
-        raw_snapshot: item.raw,
-        collected_at: now,
-        updated_at: now,
-      };
+      const existingMap = new Map<
+        string,
+        { id: string; content_hash: string | null }
+      >();
+      for (const row of existingRows ?? []) {
+        const r = row as {
+          id: string;
+          bid_ntce_no: string;
+          bid_ntce_ord: string;
+          biz_type: string;
+          content_hash: string | null;
+        };
+        existingMap.set(
+          `${r.biz_type}|${r.bid_ntce_no}|${r.bid_ntce_ord}`,
+          { id: r.id, content_hash: r.content_hash },
+        );
+      }
 
-      if (existing?.id) {
-        if (existing.content_hash === hash) {
-          skipped += 1;
-          continue;
+      const toInsert: Record<string, unknown>[] = [];
+      const toUpdate: { id: string; row: Record<string, unknown> }[] = [];
+
+      for (const item of chunk) {
+        const hash = contentHashForItem(item);
+        const key = `${item.bizType}|${item.bidNtceNo}|${item.bidNtceOrd}`;
+        const row = {
+          bid_ntce_no: item.bidNtceNo,
+          bid_ntce_ord: item.bidNtceOrd,
+          biz_type: item.bizType,
+          title: item.title,
+          ntce_instt_nm: item.ntceInsttNm,
+          dminstt_nm: item.dminsttNm,
+          region_label: item.regionLabel,
+          budget_amount: item.budgetAmount,
+          presmpt_price: item.presmptPrice,
+          bid_ntce_dt: item.bidNtceDt,
+          bid_clse_dt: item.bidClseDt,
+          openg_dt: item.opengDt,
+          detail_url: item.detailUrl,
+          notice_url: item.noticeUrl,
+          ntce_kind_nm: item.ntceKindNm,
+          bid_methd_nm: item.bidMethdNm,
+          cntrct_cncls_mthd_nm: item.cntrctCnclsMthdNm,
+          content_hash: hash,
+          raw_snapshot: item.raw,
+          collected_at: now,
+          updated_at: now,
+        };
+        const existing = existingMap.get(key);
+        if (existing) {
+          if (existing.content_hash === hash) {
+            skipped += 1;
+            continue;
+          }
+          toUpdate.push({ id: existing.id, row });
+        } else {
+          toInsert.push({ ...row, status: "new" });
         }
+      }
+
+      if (toInsert.length > 0) {
+        const { error } = await client.from("hub_bid_notices").insert(toInsert);
+        if (error) {
+          return { inserted, updated, skipped, error: error.message };
+        }
+        inserted += toInsert.length;
+      }
+
+      for (const u of toUpdate) {
         const { error } = await client
           .from("hub_bid_notices")
-          .update(row)
-          .eq("id", existing.id);
+          .update(u.row)
+          .eq("id", u.id);
         if (error) {
-          return {
-            inserted,
-            updated,
-            skipped,
-            error: error.message,
-          };
+          return { inserted, updated, skipped, error: error.message };
         }
         updated += 1;
-      } else {
-        const { error } = await client.from("hub_bid_notices").insert({
-          ...row,
-          status: "new",
-        });
-        if (error) {
-          return {
-            inserted,
-            updated,
-            skipped,
-            error: error.message,
-          };
-        }
-        inserted += 1;
       }
     }
 

@@ -116,7 +116,22 @@ export async function runBidCollect(options?: {
   let filteredOut = 0;
   let apiTotalCount = 0;
 
+  const filterHintEarly = [
+    `업무 ${bizTypes.join(",")}`,
+    settings.regions.length ? `지역 ${settings.regions.length}개` : "지역 전국",
+    settings.keywords.length
+      ? `키워드 ${settings.keywords.length}개`
+      : "키워드 없음",
+  ].join(" · ");
+
   try {
+    // 조회 시작 즉시 배너 — 타임아웃 전에 기간·필터를 남김
+    await markCollectResult({
+      ok: true,
+      message: `수집 시작 · ${filterHintEarly} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
+      useServiceRole,
+    });
+
     for (const bizType of bizTypes) {
       for (const region of regions) {
         for (const keyword of keywords) {
