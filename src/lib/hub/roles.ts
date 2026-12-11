@@ -32,6 +32,7 @@ export type HubSection =
   | "messages"
   | "assistant"
   | "bidding"
+  | "onbid"
   | "admin";
 
 /** 역할별 메뉴 노출 */
@@ -45,6 +46,7 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
     "messages",
     "assistant",
     "bidding",
+    "onbid",
     "admin",
   ],
   executive: [
@@ -56,6 +58,7 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
     "messages",
     "assistant",
     "bidding",
+    "onbid",
   ],
   staff: [
     "home",
@@ -66,6 +69,7 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
     "messages",
     "assistant",
     "bidding",
+    "onbid",
   ],
   partner: ["home", "docs", "schedule", "projects", "messages", "assistant"],
 };
@@ -99,8 +103,18 @@ export function canAccessBidding(role: HubRole): boolean {
   return HUB_ROLE_SECTIONS[role].includes("bidding");
 }
 
+/** 온비드 공매·불용품 메뉴 — 입찰과 동일 역할 */
+export function canAccessOnbid(role: HubRole): boolean {
+  return HUB_ROLE_SECTIONS[role].includes("onbid");
+}
+
 /** 입찰 수집·설정 변경 — 관리자만 */
 export function canManageBiddingCollect(role: HubRole): boolean {
+  return role === "admin";
+}
+
+/** 온비드 수집·설정 변경 — 관리자만 */
+export function canManageOnbidCollect(role: HubRole): boolean {
   return role === "admin";
 }
 

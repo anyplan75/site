@@ -3,6 +3,14 @@
     {
       "path": "/api/hub/bidding/collect",
       "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/hub/onbid/collect",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/hub/onbid/collect",
+      "schedule": "0 9 * * *"
     }
   ]
 }
