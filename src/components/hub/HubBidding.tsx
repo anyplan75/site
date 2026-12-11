@@ -26,6 +26,7 @@ import {
   isBidDeadlinePassed,
   isBidDeadlineSoon,
   regionTabKey,
+  shortRegionLabel,
   type BidNoticeRecord,
   type BidSettings,
   type BidStatus,
@@ -144,7 +145,7 @@ export function HubBidding({
   const allowed = canAccessBidding(role);
   const canCollect = canManageBiddingCollect(role);
   const [tab, setTab] = useState<TabId>("new");
-  /** "all" = 지역 전체, 그 외는 regionTabKey 값 */
+  /** "all" = 전체(전국 포함), 그 외는 시·도 short */
   const [regionTab, setRegionTab] = useState<string>("all");
   const [sort, setSort] = useState<SortId>("deadline_asc");
   const [query, setQuery] = useState("");
@@ -167,13 +168,16 @@ export function HubBidding({
   const byStatus =
     tab === "all" ? notices : notices.filter((n) => n.status === tab);
 
-  // 목록에 실제로 있는 지역만 탭으로 (표준 지역 순서 → 기타)
+  // 시·도만 탭 (전국은 「전체」와 같아서 탭으로 안 둠)
   const regionOrder = new Map(
-    BID_REGION_OPTIONS.map((r, i) => [r.short, i] as const),
+    BID_REGION_OPTIONS.filter((r) => r.short !== "전국" && r.short !== "기타").map(
+      (r, i) => [r.short, i] as const,
+    ),
   );
   const regionCounts = new Map<string, number>();
   for (const n of byStatus) {
     const key = regionTabKey(n.regionLabel);
+    if (!key) continue;
     regionCounts.set(key, (regionCounts.get(key) ?? 0) + 1);
   }
   const regionTabs = [...regionCounts.keys()].sort((a, b) => {
@@ -448,7 +452,7 @@ export function HubBidding({
                 : "text-fg-muted hover:text-fg"
             }`}
           >
-            지역 전체
+            전체
             <span className="ml-1 text-xs opacity-70">{byStatus.length}</span>
           </button>
           {regionTabs.map((key) => {
@@ -511,7 +515,7 @@ export function HubBidding({
               ? "저장된 공고가 없습니다. 「수집 설정」에서 키워드·지역을 비우거나 완화한 뒤 「지금 즉시 수집」을 다시 눌러 보세요. 위 배너에 최근 수집 건수·오류가 표시됩니다."
               : "이 상태 탭에 공고가 없습니다. 「전체」 상태 탭을 확인해 보세요."
             : byRegion.length === 0
-              ? "이 지역에 공고가 없습니다. 「지역 전체」를 확인해 보세요."
+              ? "이 지역에 공고가 없습니다. 「전체」를 확인해 보세요."
               : "검색 결과가 없습니다."}
         </p>
       ) : (
@@ -552,7 +556,7 @@ export function HubBidding({
                     </p>
                     <p className="text-sm text-fg-muted">
                       {n.dminsttNm || n.ntceInsttNm || "기관 미상"}
-                      {n.regionLabel ? ` · ${n.regionLabel}` : ""}
+                      {` · ${shortRegionLabel(n.regionLabel)}`}
                       {" · "}
                       {formatBidBudget(n.budgetAmount ?? n.presmptPrice)}
                     </p>

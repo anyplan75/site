@@ -92,21 +92,77 @@ export function regionLabelForCode(code: string): string {
   );
 }
 
-/** 공고 regionLabel → 탭 키(짧은 이름). 매칭 안 되면 원문 trim */
-export function regionTabKey(regionLabel: string): string {
-  const raw = regionLabel.trim() || "전국";
-  const hit = BID_REGION_OPTIONS.find(
-    (r) =>
+/** 지역명이 아닌 판정기준·잡음 (탭에 올리지 않음) */
+const REGION_NOISE =
+  /본사\s*소재지|사업장\s*소재지|주된\s*영업소|영업소\s*소재지|소재지|판정기준|제한없음|해당없음/g;
+
+/** 시·도 탭용 — 전국/잡음은 null (「전체」에만 포함, 별도 탭 없음) */
+export function regionTabKey(regionLabel: string): string | null {
+  const raw = regionLabel.replace(REGION_NOISE, " ").replace(/\s+/g, " ").trim();
+  if (!raw || raw === "전국" || raw === "00") return null;
+
+  // 긴 이름 우선 (광주전남 > 광주, 충북 > …)
+  const ordered = [...BID_REGION_OPTIONS]
+    .filter((r) => r.short !== "전국" && r.short !== "기타")
+    .sort((a, b) => b.label.length - a.label.length || b.short.length - a.short.length);
+
+  for (const r of ordered) {
+    if (
       raw === r.label ||
       raw === r.short ||
-      raw.includes(r.short) ||
-      r.label.includes(raw),
-  );
-  return hit?.short ?? raw;
+      raw.startsWith(r.short) ||
+      raw.includes(r.label) ||
+      raw.includes(r.short)
+    ) {
+      return r.short;
+    }
+  }
+
+  // 약칭 보정
+  if (/서울/.test(raw)) return "서울";
+  if (/경기/.test(raw)) return "경기";
+  if (/인천/.test(raw)) return "인천";
+  if (/부산/.test(raw)) return "부산";
+  if (/대구/.test(raw)) return "대구";
+  if (/광주/.test(raw)) return "광주";
+  if (/대전/.test(raw)) return "대전";
+  if (/울산/.test(raw)) return "울산";
+  if (/세종/.test(raw)) return "세종";
+  if (/강원/.test(raw)) return "강원";
+  if (/충북|충청북/.test(raw)) return "충북";
+  if (/충남|충청남/.test(raw)) return "충남";
+  if (/전북|전라북/.test(raw)) return "전북";
+  if (/전남|전라남/.test(raw)) return "전남";
+  if (/경북|경상북/.test(raw)) return "경북";
+  if (/경남|경상남/.test(raw)) return "경남";
+  if (/제주/.test(raw)) return "제주";
+
+  return null;
 }
 
+/** 목록 표시용 짧은 지역 (전국·미상은 '전국') */
 export function shortRegionLabel(regionLabel: string): string {
-  return regionTabKey(regionLabel);
+  return regionTabKey(regionLabel) ?? "전국";
+}
+
+/** API 지역 문자열 후보 — 판정기준 문구(본사소재지 등)는 버림 */
+export function pickRegionLabel(...candidates: string[]): string {
+  for (const c of candidates) {
+    const t = c.trim();
+    if (!t) continue;
+    // 시·도로 해석되면 채택
+    const key = regionTabKey(t);
+    if (key) {
+      return (
+        BID_REGION_OPTIONS.find((r) => r.short === key)?.label ?? key
+      );
+    }
+    // 전국만 명시된 경우
+    if (t === "전국" || t === "00") return "전국";
+    // 본사소재지 같은 판정기준만 있으면 스킵
+    if (/본사|사업장|판정기준|소재지|제한없음|해당없음/.test(t)) continue;
+  }
+  return "전국";
 }
 
 export type BidSettings = {

@@ -9,6 +9,7 @@
 
 import {
   BID_BIZ_TYPES,
+  pickRegionLabel,
   regionLabelForCode,
   type BidBizType,
 } from "@/lib/hub/bidding-shared";
@@ -174,10 +175,12 @@ export function mapApiItem(
 
   const asign = parseAmount(item.asignBdgtAmt);
   const presmpt = parseAmount(item.presmptPrce);
-  const regionFromItem =
-    str(item.prtcptLmtRgnNm) ||
-    str(item.jntcontrctDutyRgnNm1) ||
-    str(item.rgnLmtBidLocplcJdgmBssNm);
+  // rgnLmtBidLocplcJdgmBssNm 은 '본사소재지' 같은 판정기준이 많아 제외
+  const regionFromItem = pickRegionLabel(
+    str(item.prtcptLmtRgnNm),
+    str(item.jntcontrctDutyRgnNm1),
+    regionHint,
+  );
 
   return {
     bidNtceNo,
@@ -185,7 +188,7 @@ export function mapApiItem(
     title: str(item.bidNtceNm),
     ntceInsttNm: str(item.ntceInsttNm),
     dminsttNm: str(item.dminsttNm),
-    regionLabel: regionFromItem || regionHint || "전국",
+    regionLabel: regionFromItem || "전국",
     budgetAmount: asign ?? presmpt,
     presmptPrice: presmpt,
     bidNtceDt: parseG2bDateTime(str(item.bidNtceDt)),
