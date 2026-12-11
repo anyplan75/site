@@ -532,6 +532,157 @@ export function canUseServiceRoleForCollect(): boolean {
   return isServiceRoleConfigured();
 }
 
+/**
+ * 지난 공고 삭제: 마감 지남 · 취소공고.
+ * (분석·내보내기 토큰은 notice cascade)
+ */
+export async function deletePastBidNotices(): Promise<{
+  ok: boolean;
+  deleted: number;
+  error?: string;
+}> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, deleted: 0, error: "Supabase 미설정" };
+  }
+  try {
+    const session = await getHubAuthSession();
+    const role = session.role ?? "staff";
+    if (!session.signedIn || !canManageBiddingCollect(role)) {
+      return { ok: false, deleted: 0, error: "관리자만 삭제할 수 있습니다." };
+    }
+
+    const client = await createBearerClient();
+    const nowIso = new Date().toISOString();
+
+    const { data: pastRows, error: pastErr } = await client
+      .from("hub_bid_notices")
+      .select("id")
+      .lt("bid_clse_dt", nowIso);
+    if (pastErr) {
+      return {
+        ok: false,
+        deleted: 0,
+        error: pastErr.message.includes("does not exist")
+          ? SQL_HINT
+          : pastErr.message,
+      };
+    }
+
+    const { data: cancelRows, error: cancelErr } = await client
+      .from("hub_bid_notices")
+      .select("id, title, ntce_kind_nm");
+    if (cancelErr) {
+      return { ok: false, deleted: 0, error: cancelErr.message };
+    }
+
+    const idSet = new Set<string>((pastRows ?? []).map((r) => String(r.id)));
+    for (const r of cancelRows ?? []) {
+      const title = String(r.title ?? "");
+      const kind = String(r.ntce_kind_nm ?? "");
+      if (title.includes("취소") || kind.includes("취소")) {
+        idSet.add(String(r.id));
+      }
+    }
+
+    const ids = [...idSet];
+    if (ids.length === 0) {
+      return { ok: true, deleted: 0 };
+    }
+
+    // PostgREST in() 한도 대비 청크 삭제
+    let deleted = 0;
+    const CHUNK = 200;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const chunk = ids.slice(i, i + CHUNK);
+      const { error, count } = await client
+        .from("hub_bid_notices")
+        .delete({ count: "exact" })
+        .in("id", chunk);
+      if (error) {
+        return {
+          ok: false,
+          deleted,
+          error: error.message.includes("permission")
+            ? `${error.message} (db:push 로 delete 권한 마이그레이션 적용 여부 확인)`
+            : error.message,
+        };
+      }
+      deleted += count ?? chunk.length;
+    }
+
+    return { ok: true, deleted };
+  } catch (e) {
+    unstable_rethrow(e);
+    return {
+      ok: false,
+      deleted: 0,
+      error: e instanceof Error ? e.message : "삭제 실패",
+    };
+  }
+}
+
+/** 수집 목록 전체 삭제 (관리자) — 스모크·초기화용 */
+export async function deleteAllBidNotices(): Promise<{
+  ok: boolean;
+  deleted: number;
+  error?: string;
+}> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, deleted: 0, error: "Supabase 미설정" };
+  }
+  try {
+    const session = await getHubAuthSession();
+    const role = session.role ?? "staff";
+    if (!session.signedIn || !canManageBiddingCollect(role)) {
+      return { ok: false, deleted: 0, error: "관리자만 삭제할 수 있습니다." };
+    }
+
+    const client = await createBearerClient();
+    const { data: rows, error: selErr } = await client
+      .from("hub_bid_notices")
+      .select("id");
+    if (selErr) {
+      return {
+        ok: false,
+        deleted: 0,
+        error: selErr.message.includes("does not exist")
+          ? SQL_HINT
+          : selErr.message,
+      };
+    }
+    const ids = (rows ?? []).map((r) => String(r.id));
+    if (ids.length === 0) return { ok: true, deleted: 0 };
+
+    let deleted = 0;
+    const CHUNK = 200;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const chunk = ids.slice(i, i + CHUNK);
+      const { error, count } = await client
+        .from("hub_bid_notices")
+        .delete({ count: "exact" })
+        .in("id", chunk);
+      if (error) {
+        return {
+          ok: false,
+          deleted,
+          error: error.message.includes("permission")
+            ? `${error.message} (db:push 로 delete 권한 마이그레이션 적용 여부 확인)`
+            : error.message,
+        };
+      }
+      deleted += count ?? chunk.length;
+    }
+    return { ok: true, deleted };
+  } catch (e) {
+    unstable_rethrow(e);
+    return {
+      ok: false,
+      deleted: 0,
+      error: e instanceof Error ? e.message : "삭제 실패",
+    };
+  }
+}
+
 /** cron 등 세션 없이 설정 읽기 */
 export async function getBidSettingsWithServiceRole(): Promise<BidSettings> {
   if (!isServiceRoleConfigured()) {
