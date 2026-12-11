@@ -214,8 +214,11 @@ export async function runOnbidCollect(options?: {
     parts.push(`저장오류 ${up.error}`);
   }
 
-  const ok = !up.error && errors.length === 0;
-  const message = `온비드 수집: ${parts.join(" · ")}`;
+  // 일부 소스(예: 차량 403)만 실패해도 동산 등 수신 건이 있으면 전체 실패로 치지 않음
+  const partialOk = errors.length > 0 && list.length > 0 && !up.error;
+  const ok = !up.error && (errors.length === 0 || list.length > 0);
+  const prefix = partialOk ? "온비드 부분성공" : "온비드 수집";
+  const message = `${prefix}: ${parts.join(" · ")}`;
   await markOnbidCollectResult({ ok, message, useServiceRole });
 
   return {

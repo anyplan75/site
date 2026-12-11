@@ -153,9 +153,17 @@ export function HubOnbidSettings({
               />
               {ONBID_SOURCE_LABEL[s]}
               {s === "disuse" ? " (선택·정부재산 목록)" : ""}
+              {s === "vehicle" ? " (별도 활용신청)" : ""}
             </label>
           ))}
           <input type="hidden" name="sources" value={sources.join(",")} />
+          <p className="text-xs text-fg-muted">
+            차량은 동산과 다른 OpenAPI(
+            <span className="font-mono">OnbidCarListSrvc2</span>
+            )라서 공공데이터포털에서 「차세대 온비드 차량 물건목록」활용신청·승인이
+            따로 필요합니다. 승인 전 403이 나면 차량 체크를 끄면 동산만 안정
+            수집되고, 전체 「실패」로 표시하지 않습니다.
+          </p>
         </fieldset>
 
         <fieldset className="space-y-2" disabled={!canEdit || pending}>

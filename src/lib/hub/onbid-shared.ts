@@ -197,6 +197,36 @@ export function isOnbidDeadlinePassed(iso: string | null): boolean {
   return t < Date.now();
 }
 
+/** 최근 수집 배너용 — 부분성공(동산 OK·차량 등 일부 실패) 구분 */
+export function onbidCollectOutcome(settings: {
+  lastCollectOk: boolean | null;
+  lastCollectMessage: string;
+}): "none" | "success" | "partial" | "failure" {
+  if (settings.lastCollectOk == null) return "none";
+  if (settings.lastCollectOk === false) return "failure";
+  if (
+    /부분성공|부분오류/.test(settings.lastCollectMessage || "")
+  ) {
+    return "partial";
+  }
+  return "success";
+}
+
+export function onbidCollectOutcomeLabel(
+  outcome: ReturnType<typeof onbidCollectOutcome>,
+): string {
+  switch (outcome) {
+    case "success":
+      return "성공";
+    case "partial":
+      return "부분성공";
+    case "failure":
+      return "실패";
+    default:
+      return "";
+  }
+}
+
 /** 입찰예정: 시작 시각이 미래이거나 상태가 입찰준비중 */
 export function isOnbidUpcoming(item: {
   bidBeginAt: string | null;
