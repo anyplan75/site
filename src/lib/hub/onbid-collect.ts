@@ -2,8 +2,8 @@
  * 온비드 공매 수집 오케스트레이션.
  * 키 값은 로그·메시지에 넣지 않습니다.
  *
- * - ONBID_MOCK_MODE=true → 샘플 5건 upsert (실 API 없음)
- * - 키 없고 mock 아님 → skipped
+ * - 키 없음 → skipped (샘플 upsert 없음)
+ * - 키 있음 → 실 API만 · 잔여 MOCK-* 행 삭제
  * - 동산·차량 목록 + (설정에 있으면) 불용품
  */
 
@@ -14,16 +14,13 @@ import {
 } from "@/lib/hub/onbid-api";
 import { isOnbidApiKeyConfigured } from "@/lib/hub/onbid-env";
 import {
+  deleteMockOnbidItems,
   getOnbidSettings,
   getOnbidSettingsWithServiceRole,
   markOnbidCollectResult,
   upsertCollectedOnbidItems,
 } from "@/lib/hub/onbid";
-import {
-  listMockOnbidItems,
-  type OnbidSettings,
-  type OnbidSource,
-} from "@/lib/hub/onbid-shared";
+import type { OnbidSettings, OnbidSource } from "@/lib/hub/onbid-shared";
 
 export type OnbidCollectResult = {
   ok: boolean;
@@ -36,6 +33,7 @@ export type OnbidCollectResult = {
   unchanged: number;
   filteredOut: number;
   apiTotalCount: number;
+  mockDeleted: number;
 };
 
 function matchesExclude(title: string, exclude: string[]): boolean {
@@ -53,65 +51,34 @@ function dedupeKey(item: OnbidApiItem): string {
   return `${item.cltrMngNo}|${item.pbctCdtnNo}`;
 }
 
-function mockItemsToApi(): OnbidApiItem[] {
-  return listMockOnbidItems().map((m) => ({
-    cltrMngNo: m.cltrMngNo,
-    pbctCdtnNo: m.pbctCdtnNo,
-    source: m.source,
-    title: m.title,
-    categoryLabel: m.categoryLabel,
-    orgNm: m.orgNm,
-    regionLabel: m.regionLabel,
-    prptDivCd: m.prptDivCd,
-    prptDivNm: m.prptDivNm,
-    apslEvlAmt: m.apslEvlAmt,
-    lowstBidPrc: m.lowstBidPrc,
-    lowstBidPrcText: m.lowstBidPrcText,
-    bidRatio: m.bidRatio,
-    usbdNft: m.usbdNft,
-    pbctNsq: m.pbctNsq,
-    bidBeginAt: m.bidBeginAt,
-    bidEndAt: m.bidEndAt,
-    pbctStatCd: m.pbctStatCd,
-    pbctStatNm: m.pbctStatNm,
-    detailUrl: m.detailUrl,
-    isSuperDeal: m.isSuperDeal,
-    suggestUpcoming: m.status === "upcoming",
-    raw: { mock: true, cltrMngNo: m.cltrMngNo },
-  }));
-}
-
 export async function runOnbidCollect(options?: {
   settings?: OnbidSettings;
   useServiceRole?: boolean;
 }): Promise<OnbidCollectResult> {
   const useServiceRole = Boolean(options?.useServiceRole);
 
-  // mock은 키 없을 때만. 키가 있으면 항상 실 API (ONBID_MOCK_MODE 무시)
   if (!isOnbidApiKeyConfigured()) {
-    const items = mockItemsToApi();
-    const up = await upsertCollectedOnbidItems(items, { useServiceRole });
-    const message = up.error
-      ? `ONBID_API_KEY 미설정 · mock 저장 실패: ${up.error}`
-      : `ONBID_API_KEY 미설정 — 샘플 ${items.length}건 (추가 ${up.inserted} · 갱신 ${up.updated} · 동일 ${up.skipped}). Vercel Production / Cursor / .env.local 에 키를 등록하면 실수집합니다.`;
-    await markOnbidCollectResult({
-      ok: !up.error,
-      message,
-      useServiceRole,
-    });
+    const message =
+      "ONBID_API_KEY 미설정 — 실수집을 건너뛰었습니다. Vercel Production / Cursor Secrets / .env.local 에 등록하세요. (샘플 목록은 넣지 않습니다)";
+    await markOnbidCollectResult({ ok: false, message, useServiceRole });
     return {
-      ok: !up.error,
-      skipped: false,
-      mock: true,
+      ok: false,
+      skipped: true,
+      mock: false,
       message,
-      fetched: items.length,
-      inserted: up.inserted,
-      updated: up.updated,
-      unchanged: up.skipped,
+      fetched: 0,
+      inserted: 0,
+      updated: 0,
+      unchanged: 0,
       filteredOut: 0,
-      apiTotalCount: items.length,
+      apiTotalCount: 0,
+      mockDeleted: 0,
     };
   }
+
+  // 키가 있으면 잔여 샘플 행 제거
+  const mockCleanup = await deleteMockOnbidItems({ useServiceRole });
+  const mockDeleted = mockCleanup.deleted;
 
   const settings =
     options?.settings ??
@@ -134,6 +101,7 @@ export async function runOnbidCollect(options?: {
       unchanged: 0,
       filteredOut: 0,
       apiTotalCount: 0,
+      mockDeleted,
     };
   }
 
@@ -221,6 +189,7 @@ export async function runOnbidCollect(options?: {
       unchanged: 0,
       filteredOut,
       apiTotalCount,
+      mockDeleted,
     };
   }
 
@@ -235,6 +204,9 @@ export async function runOnbidCollect(options?: {
     `필터제외 ${filteredOut}`,
     `API total ${apiTotalCount}`,
   ];
+  if (mockDeleted > 0) {
+    parts.push(`샘플삭제 ${mockDeleted}`);
+  }
   if (errors.length > 0) {
     parts.push(`부분오류 ${errors.slice(0, 3).join("; ")}`);
   }
@@ -257,5 +229,6 @@ export async function runOnbidCollect(options?: {
     unchanged: up.skipped,
     filteredOut,
     apiTotalCount,
+    mockDeleted,
   };
 }

@@ -44,7 +44,6 @@ type Props = {
   settings: OnbidSettings;
   mode: "mock" | "authenticated";
   apiKeyConfigured: boolean;
-  mockMode: boolean;
   loadError?: string | null;
 };
 
@@ -53,7 +52,6 @@ export function HubOnbid({
   settings,
   mode,
   apiKeyConfigured,
-  mockMode,
   loadError = null,
 }: Props) {
   const { role } = useHubRole();
@@ -184,7 +182,7 @@ export function HubOnbid({
 
         <div
           className={`rounded-md border px-3 py-2 text-sm ${
-            (!apiKeyConfigured && !mockMode) || settings.lastCollectOk === false
+            !apiKeyConfigured || settings.lastCollectOk === false
               ? "border-red-400/50 text-red-400"
               : "border-line text-fg-muted"
           }`}
@@ -193,9 +191,8 @@ export function HubOnbid({
           <p>
             ONBID_API_KEY:{" "}
             <strong className="text-fg">
-              {apiKeyConfigured ? "등록됨" : "미등록"}
+              {apiKeyConfigured ? "등록됨" : "미등록 (실수집 불가)"}
             </strong>
-            {mockMode ? " · 키 없음→mock 샘플" : ""}
             {" · "}
             지역{" "}
             {settings.regions.length > 0
@@ -206,7 +203,7 @@ export function HubOnbid({
             {settings.keywords.length > 0
               ? ` · 관심 ${settings.keywords.slice(0, 4).join(", ")}`
               : ""}
-            {mode === "mock" ? " · 미리보기" : ""}
+            {mode === "mock" ? " · 로그인 필요" : ""}
           </p>
           <p className="mt-1">
             최근 수집:{" "}
@@ -272,8 +269,9 @@ export function HubOnbid({
       <ul className="divide-y divide-line border-y border-line">
         {filtered.length === 0 ? (
           <li className="py-8 text-sm text-fg-muted">
-            표시할 물건이 없습니다. 설정을 확인한 뒤 「지금 즉시 수집」을 눌러
-            주세요.
+            {apiKeyConfigured
+              ? "표시할 물건이 없습니다. 설정을 확인한 뒤 「지금 즉시 수집」을 눌러 주세요."
+              : "ONBID_API_KEY 가 없어 실수집할 수 없습니다. Vercel Production / Cursor Secrets에 등록하세요."}
           </li>
         ) : (
           filtered.map((item) => {

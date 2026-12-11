@@ -309,9 +309,10 @@ export async function listOnbidItems(status?: OnbidStatus | "all"): Promise<{
           : error.message,
       };
     }
-    return {
-      items: (data as ItemRow[] | null)?.map(rowToItem) ?? [],
-    };
+    const items = ((data as ItemRow[] | null)?.map(rowToItem) ?? []).filter(
+      (i) => !i.cltrMngNo.startsWith("MOCK-"),
+    );
+    return { items };
   } catch (e) {
     unstable_rethrow(e);
     return {
@@ -515,6 +516,47 @@ export async function upsertCollectedOnbidItems(
       updated: 0,
       skipped: 0,
       error: e instanceof Error ? e.message : "저장에 실패했습니다.",
+    };
+  }
+}
+
+/** MOCK- 샘플·raw.mock 잔여 행 삭제 (키가 있을 때 수집 전·핫픽스) */
+export async function deleteMockOnbidItems(options?: {
+  useServiceRole?: boolean;
+}): Promise<{ deleted: number; error?: string }> {
+  try {
+    const client = options?.useServiceRole
+      ? createServiceRoleSupabaseClient()
+      : await createBearerClient();
+
+    const { data: byPrefix, error: e1 } = await client
+      .from("hub_onbid_items")
+      .delete()
+      .like("cltr_mng_no", "MOCK-%")
+      .select("id");
+    if (e1) return { deleted: 0, error: e1.message };
+
+    // raw_snapshot.mock = true (접두가 다른 경우 대비)
+    const { data: byFlag, error: e2 } = await client
+      .from("hub_onbid_items")
+      .delete()
+      .contains("raw_snapshot", { mock: true })
+      .select("id");
+    if (e2) {
+      // contains 미지원 환경이면 접두 삭제분만 반환
+      return { deleted: byPrefix?.length ?? 0 };
+    }
+
+    const ids = new Set([
+      ...(byPrefix ?? []).map((r: { id: string }) => r.id),
+      ...(byFlag ?? []).map((r: { id: string }) => r.id),
+    ]);
+    return { deleted: ids.size };
+  } catch (e) {
+    unstable_rethrow(e);
+    return {
+      deleted: 0,
+      error: e instanceof Error ? e.message : "샘플 삭제 실패",
     };
   }
 }
