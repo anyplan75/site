@@ -5,6 +5,9 @@ import { getHubAuthSession } from "@/lib/hub/profile";
 import { canManageBiddingCollect } from "@/lib/hub/roles";
 import { isNarajangteoApiKeyConfigured } from "@/lib/hub/bidding-env";
 
+/** 전국·7일 수집 페이지 순회용 (Vercel Pro 기준) */
+export const maxDuration = 60;
+
 function cronAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false;
