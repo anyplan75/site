@@ -28,6 +28,7 @@ const NAV: { section: HubSection; href: string; label: string }[] = [
   { section: "projects", href: "/hub/projects", label: "프로젝트" },
   { section: "messages", href: "/hub/messages", label: "메시지" },
   { section: "bidding", href: "/hub/bidding", label: "입찰" },
+  { section: "onbid", href: "/hub/onbid", label: "온비드" },
   { section: "assistant", href: "/hub/assistant", label: "AI 비서" },
   { section: "admin", href: "/hub/admin", label: "관리" },
 ];
