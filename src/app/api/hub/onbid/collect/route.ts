@@ -3,7 +3,10 @@ import { runOnbidCollect } from "@/lib/hub/onbid-collect";
 import { canUseServiceRoleForOnbidCollect } from "@/lib/hub/onbid";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { canManageOnbidCollect } from "@/lib/hub/roles";
-import { isOnbidApiKeyConfigured } from "@/lib/hub/onbid-env";
+import {
+  getOnbidApiKeySource,
+  isOnbidApiKeyConfigured,
+} from "@/lib/hub/onbid-env";
 import { build_onbid_alert_summary } from "@/lib/hub/onbid";
 
 export const maxDuration = 120;
@@ -63,6 +66,8 @@ export async function POST(request: Request) {
     filteredOut: result.filteredOut,
     apiTotalCount: result.apiTotalCount,
     apiKeyConfigured: isOnbidApiKeyConfigured(),
+    /** 이름만 — 값 없음 */
+    apiKeySource: getOnbidApiKeySource(),
     mockDeleted: result.mockDeleted,
     alertSummary: alert.message,
   });

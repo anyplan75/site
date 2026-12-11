@@ -1,14 +1,21 @@
+import { connection } from "next/server";
 import { HubOnbid } from "@/components/hub/HubOnbid";
 import { getOnbidSettings, listOnbidItems } from "@/lib/hub/onbid";
-import { isOnbidApiKeyConfigured } from "@/lib/hub/onbid-env";
+import {
+  isOnbidApiKeyConfigured,
+  onbidApiKeyStatusLabel,
+} from "@/lib/hub/onbid-env";
 import { DEFAULT_ONBID_SETTINGS } from "@/lib/hub/onbid-shared";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
+/** connection()으로 런타임 env 반영 (cacheComponents와 force-dynamic 비호환) */
 export const maxDuration = 120;
 
 export default async function HubOnbidPage() {
+  await connection();
   const session = await getHubAuthSession();
   const apiKeyConfigured = isOnbidApiKeyConfigured();
+  const apiKeyStatusLabel = onbidApiKeyStatusLabel();
 
   if (!session.signedIn) {
     return (
@@ -17,6 +24,7 @@ export default async function HubOnbidPage() {
         settings={{ ...DEFAULT_ONBID_SETTINGS }}
         mode="mock"
         apiKeyConfigured={apiKeyConfigured}
+        apiKeyStatusLabel={apiKeyStatusLabel}
       />
     );
   }
@@ -26,7 +34,6 @@ export default async function HubOnbidPage() {
     getOnbidSettings(),
   ]);
 
-  // 샘플(MOCK-)은 목록에서 숨김 — 마이그레이션·수집으로도 삭제
   const items = itemsResult.items.filter(
     (i) => !i.cltrMngNo.startsWith("MOCK-"),
   );
@@ -38,6 +45,7 @@ export default async function HubOnbidPage() {
       loadError={itemsResult.error ?? settingsResult.error ?? null}
       mode="authenticated"
       apiKeyConfigured={apiKeyConfigured}
+      apiKeyStatusLabel={apiKeyStatusLabel}
     />
   );
 }
