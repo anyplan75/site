@@ -237,20 +237,27 @@ export function HubBidding({
                       {n.bidNtceOrd}
                       {n.ntceKindNm ? ` · ${n.ntceKindNm}` : ""}
                     </p>
-                    {url ? (
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-fg underline-offset-2 hover:underline"
+                    <p className="font-medium text-fg">
+                      <Link
+                        href={`/hub/bidding/${n.id}`}
+                        className="underline-offset-2 hover:underline"
                       >
                         {n.title || "(제목 없음)"}
-                      </a>
-                    ) : (
-                      <p className="font-medium text-fg">
-                        {n.title || "(제목 없음)"}
-                      </p>
-                    )}
+                      </Link>
+                      {url ? (
+                        <>
+                          {" · "}
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm font-normal text-accent underline-offset-2 hover:underline"
+                          >
+                            원문
+                          </a>
+                        </>
+                      ) : null}
+                    </p>
                     <p className="text-sm text-fg-muted">
                       {n.dminsttNm || n.ntceInsttNm || "기관 미상"}
                       {n.regionLabel ? ` · ${n.regionLabel}` : ""}
