@@ -1,11 +1,10 @@
 /**
  * 온비드(KAMCO) OpenAPI 키 — 값은 로그·응답·채팅에 넣지 마세요.
  * Vercel / Cursor Secrets / (.env.local) 에만 등록.
- * 이름: ONBID_API_KEY · ONBID_MOCK_MODE
+ * 이름: ONBID_API_KEY
  */
 
 export const ONBID_API_KEY_NAME = "ONBID_API_KEY" as const;
-export const ONBID_MOCK_MODE_NAME = "ONBID_MOCK_MODE" as const;
 
 export function getOnbidApiKey(): string | null {
   const v = process.env.ONBID_API_KEY?.trim();
