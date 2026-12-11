@@ -31,6 +31,14 @@ import {
 
 type TabId = BidStatus | "all";
 
+type SortId =
+  | "deadline_asc"
+  | "deadline_desc"
+  | "budget_desc"
+  | "budget_asc"
+  | "collected_desc"
+  | "title_asc";
+
 const TABS: { id: TabId; label: string }[] = [
   { id: "new", label: "신규" },
   { id: "watch", label: "관심" },
@@ -39,6 +47,80 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "excluded", label: "제외" },
   { id: "all", label: "전체" },
 ];
+
+const SORT_OPTIONS: { id: SortId; label: string }[] = [
+  { id: "deadline_asc", label: "마감 임박순" },
+  { id: "deadline_desc", label: "마감 늦은순" },
+  { id: "budget_desc", label: "예산 큰순" },
+  { id: "budget_asc", label: "예산 작은순" },
+  { id: "collected_desc", label: "최근 수집순" },
+  { id: "title_asc", label: "공고명순" },
+];
+
+function noticeBudget(n: BidNoticeRecord): number {
+  return n.budgetAmount ?? n.presmptPrice ?? -1;
+}
+
+function noticeTime(iso: string | null): number {
+  if (!iso) return Number.POSITIVE_INFINITY;
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
+}
+
+/** 마감 임박순: 남은 공고(가까운 마감) → 마감 지남 → 마감 없음 */
+function compareDeadlineAsc(a: BidNoticeRecord, b: BidNoticeRecord): number {
+  const now = Date.now();
+  const ta = noticeTime(a.bidClseDt);
+  const tb = noticeTime(b.bidClseDt);
+  const aOpen = Number.isFinite(ta) && ta >= now;
+  const bOpen = Number.isFinite(tb) && tb >= now;
+  if (aOpen !== bOpen) return aOpen ? -1 : 1;
+  if (ta !== tb) return ta - tb;
+  return a.title.localeCompare(b.title, "ko");
+}
+
+function sortNotices(
+  items: BidNoticeRecord[],
+  sort: SortId,
+): BidNoticeRecord[] {
+  const out = [...items];
+  out.sort((a, b) => {
+    switch (sort) {
+      case "deadline_asc":
+        return compareDeadlineAsc(a, b);
+      case "deadline_desc": {
+        const ta = noticeTime(a.bidClseDt);
+        const tb = noticeTime(b.bidClseDt);
+        const aMissing = !Number.isFinite(ta);
+        const bMissing = !Number.isFinite(tb);
+        if (aMissing !== bMissing) return aMissing ? 1 : -1;
+        if (ta !== tb) return tb - ta;
+        return a.title.localeCompare(b.title, "ko");
+      }
+      case "budget_desc":
+        return noticeBudget(b) - noticeBudget(a);
+      case "budget_asc": {
+        const ba = noticeBudget(a);
+        const bb = noticeBudget(b);
+        const aMissing = ba < 0;
+        const bMissing = bb < 0;
+        if (aMissing !== bMissing) return aMissing ? 1 : -1;
+        return ba - bb;
+      }
+      case "collected_desc": {
+        const ca = noticeTime(a.collectedAt);
+        const cb = noticeTime(b.collectedAt);
+        if (ca !== cb) return cb - ca;
+        return a.title.localeCompare(b.title, "ko");
+      }
+      case "title_asc":
+        return a.title.localeCompare(b.title, "ko");
+      default:
+        return 0;
+    }
+  });
+  return out;
+}
 
 type HubBiddingProps = {
   notices: BidNoticeRecord[];
@@ -60,6 +142,7 @@ export function HubBidding({
   const allowed = canAccessBidding(role);
   const canCollect = canManageBiddingCollect(role);
   const [tab, setTab] = useState<TabId>("new");
+  const [sort, setSort] = useState<SortId>("deadline_asc");
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [pending, startTransition] = useTransition();
@@ -79,7 +162,7 @@ export function HubBidding({
 
   const byTab =
     tab === "all" ? notices : notices.filter((n) => n.status === tab);
-  const list = byTab.filter((n) =>
+  const filtered = byTab.filter((n) =>
     matchesHubSearch(
       deferredQuery,
       n.title,
@@ -90,6 +173,7 @@ export function HubBidding({
       BID_BIZ_LABEL[n.bizType],
     ),
   );
+  const list = sortNotices(filtered, sort);
 
   function runCollect() {
     startTransition(async () => {
@@ -319,14 +403,32 @@ export function HubBidding({
       </div>
 
       {byTab.length > 0 ? (
-        <HubListSearch
-          value={query}
-          onChange={setQuery}
-          placeholder="공고명·기관·지역·메모 검색"
-          label="입찰 검색"
-          resultCount={list.length}
-          totalCount={byTab.length}
-        />
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-[12rem] flex-1">
+            <HubListSearch
+              value={query}
+              onChange={setQuery}
+              placeholder="공고명·기관·지역·메모 검색"
+              label="입찰 검색"
+              resultCount={list.length}
+              totalCount={byTab.length}
+            />
+          </div>
+          <label className="flex flex-col gap-1 text-xs text-fg-muted">
+            정렬
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as SortId)}
+              className="rounded-md border border-line bg-transparent px-2 py-1.5 text-sm text-fg outline-none focus:border-accent"
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       ) : null}
 
       {list.length === 0 ? (
