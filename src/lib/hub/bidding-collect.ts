@@ -135,16 +135,25 @@ export async function runBidCollect(options?: {
     for (const bizType of bizTypes) {
       for (const region of regions) {
         for (const keyword of keywords) {
-          const page = await fetchAllBidPpsPages({
-            bizType,
-            inqryBgnDt,
-            inqryEndDt,
-            inqryDiv: "1",
-            bidNtceNm: keyword || undefined,
-            prtcptLmtRgnCd: region || undefined,
-            numOfRows: 100,
-          });
+          // UI/cron 공통: 페이지 상한으로 함수 타임아웃 전에 totalCount·일부 저장 보장
+          const page = await fetchAllBidPpsPages(
+            {
+              bizType,
+              inqryBgnDt,
+              inqryEndDt,
+              inqryDiv: "1",
+              bidNtceNm: keyword || undefined,
+              prtcptLmtRgnCd: region || undefined,
+              numOfRows: 100,
+            },
+            8,
+          );
           apiTotalCount += page.apiTotalCount;
+          await markCollectResult({
+            ok: true,
+            message: `수집 중 · ${bizType} API totalCount ${page.apiTotalCount} (누적 ${apiTotalCount}) · 수신 ${page.items.length} · ${filterHintEarly} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
+            useServiceRole,
+          });
 
           for (const item of page.items) {
             if (matchesExclude(item.title, settings.excludeKeywords)) {
