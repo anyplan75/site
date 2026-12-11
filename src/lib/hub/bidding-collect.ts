@@ -157,7 +157,11 @@ export async function runBidCollect(options?: {
     ].join(" · ");
 
     if (list.length === 0) {
-      const message = `수집 0건 · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt} · 제외필터 ${filteredOut}. 키워드·지역을 비우거나 완화한 뒤 다시 수집해 보세요. (API 키는 등록됨)`;
+      const regionTip =
+        settings.regions.length > 0
+          ? " 지역 체크를 모두 해제(전국)한 뒤 설정 저장 → 다시 수집해 보세요."
+          : " 키워드·제외어를 완화한 뒤 다시 수집해 보세요.";
+      const message = `수집 0건 · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt} · 제외필터 ${filteredOut}.${regionTip} (API 키는 등록됨)`;
       await markCollectResult({ ok: true, message, useServiceRole });
       return {
         ok: true,

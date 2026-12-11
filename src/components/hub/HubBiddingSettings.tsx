@@ -122,8 +122,21 @@ export function HubBiddingSettings({
 
         <fieldset className="space-y-3" disabled={!canEdit}>
           <legend className="text-sm font-medium text-fg">
-            참가제한지역 (비우면 전국)
+            참가제한지역
           </legend>
+          <p className="text-xs text-fg-muted">
+            <strong className="text-fg">기본·권장: 선택 없음 = 전국</strong>
+            입니다. 제주·서귀포 등 특정 지역만 볼 때만 체크하세요. 지역을 하나만
+            켜 두면 수집이 0건이 되기 쉽습니다.
+          </p>
+          {settings.regions.length > 0 ? (
+            <p className="text-xs text-accent">
+              현재 {settings.regions.length}개 지역이 저장되어 있습니다. 전국으로
+              돌리려면 아래 체크를 모두 해제한 뒤 저장하세요.
+            </p>
+          ) : (
+            <p className="text-xs text-fg-muted">현재: 전국 (지역 필터 없음)</p>
+          )}
           <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
             {BID_REGION_OPTIONS.filter((r) => r.code !== "00").map((r) => (
               <label

@@ -148,6 +148,7 @@ export type BidAnalysisRecord = {
   updatedAt: string;
 };
 
+/** 기본 수집 설정 — 지역·키워드는 비움(전국·전체 공고명). 제주 등은 UI에서만 선택 */
 export const DEFAULT_BID_SETTINGS: BidSettings = {
   regions: [],
   keywords: [],
