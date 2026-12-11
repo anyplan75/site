@@ -116,18 +116,52 @@ export function formatInqryDt(d: Date): string {
   return `${get("year")}${get("month")}${get("day")}${hour}${get("minute")}`;
 }
 
-/** lookbackDays(1~7)를 단일 구간으로 (API 최대 7일) */
+/** Asia/Seoul 달력 YMD (숫자) */
+export function seoulYmdParts(d: Date): { y: number; m: number; day: number } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(d);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? "0");
+  return { y: get("year"), m: get("month"), day: get("day") };
+}
+
+/**
+ * lookbackDays(1~7) → 서울 달력일 기준 단일 구간.
+ * docx 샘플처럼 시작 0000 · 종료 2359. (now - N×24h 는 달력 8일에 걸려 빈 결과가 나기 쉬움)
+ * 예: 7일 → 오늘 포함 7개 달력일 = (오늘-6일)0000 ~ 오늘2359
+ */
 export function buildLookbackWindow(lookbackDays: number, now = new Date()): {
   inqryBgnDt: string;
   inqryEndDt: string;
 } {
   const days = Math.min(7, Math.max(1, lookbackDays));
-  const end = now;
-  const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const { y, m, day } = seoulYmdParts(now);
+  const endUtc = Date.UTC(y, m - 1, day);
+  const startUtc = Date.UTC(y, m - 1, day - (days - 1));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const end = new Date(endUtc);
+  const start = new Date(startUtc);
   return {
-    inqryBgnDt: formatInqryDt(start),
-    inqryEndDt: formatInqryDt(end),
+    inqryBgnDt: `${start.getUTCFullYear()}${pad(start.getUTCMonth() + 1)}${pad(start.getUTCDate())}0000`,
+    inqryEndDt: `${end.getUTCFullYear()}${pad(end.getUTCMonth() + 1)}${pad(end.getUTCDate())}2359`,
   };
+}
+
+/**
+ * 공공데이터포털 Encoding/Decoding 키 정규화 (g2b-mcp와 동일).
+ * % 인코딩된 값은 한 번 디코드한 뒤 URLSearchParams/encodeURIComponent 로 다시 1회만 인코딩.
+ */
+export function normalizeServiceKey(rawKey: string): string {
+  const key = rawKey.trim();
+  if (!key) return "";
+  try {
+    return /%[0-9A-Fa-f]{2}/.test(key) ? decodeURIComponent(key) : key;
+  } catch {
+    return key;
+  }
 }
 
 export function mapApiItem(
@@ -188,6 +222,19 @@ function throwIfGatewayError(payload: unknown): void {
   }
 }
 
+/** resultCode 03 = 조회 결과 없음(No Data) — 오류가 아니라 빈 목록 */
+function isEmptyResultCode(code: string): boolean {
+  return code === "03";
+}
+
+function extractResultCode(payload: unknown): string {
+  const root = asRecord(payload);
+  if (!root) return "";
+  const response = asRecord(root.response) ?? root;
+  const header = asRecord(response.header);
+  return str(header?.resultCode ?? root.resultCode);
+}
+
 function extractItems(payload: unknown): Record<string, unknown>[] {
   throwIfGatewayError(payload);
 
@@ -197,6 +244,7 @@ function extractItems(payload: unknown): Record<string, unknown>[] {
   const response = asRecord(root.response) ?? root;
   const header = asRecord(response.header);
   const resultCode = str(header?.resultCode ?? root.resultCode);
+  if (isEmptyResultCode(resultCode)) return [];
   if (resultCode && resultCode !== "00" && resultCode !== "0") {
     const msg = str(header?.resultMsg ?? root.resultMsg) || "API 오류";
     throw new Error(`나라장터 API 오류(${resultCode}): ${msg}`);
@@ -225,8 +273,7 @@ function extractItems(payload: unknown): Record<string, unknown>[] {
 }
 
 /**
- * serviceKey는 포털에서 이미 % 인코딩된 경우가 많음.
- * URLSearchParams에 넣으면 이중 인코딩되어 SERVICE KEY 오류가 납니다.
+ * serviceKey는 디코드 후 1회만 인코딩 (이중 인코딩 → SERVICE KEY 오류 방지).
  */
 function buildBidApiUrl(
   operation: string,
@@ -234,9 +281,7 @@ function buildBidApiUrl(
   params: Record<string, string>,
 ): string {
   const qs = new URLSearchParams(params);
-  const encodedKey = /%[0-9A-Fa-f]{2}/.test(key)
-    ? key
-    : encodeURIComponent(key);
+  const encodedKey = encodeURIComponent(normalizeServiceKey(key));
   return `${BID_PUBLIC_INFO_BASE}/${operation}?serviceKey=${encodedKey}&${qs.toString()}`;
 }
 
@@ -313,29 +358,48 @@ export async function fetchBidPpsPage(
   const root = asRecord(payload);
   const response = asRecord(root?.response) ?? root;
   const body = asRecord(response?.body) ?? response;
-  const totalCount = Number(body?.totalCount ?? 0) || 0;
+  const resultCode = extractResultCode(payload);
+  const totalCount = isEmptyResultCode(resultCode)
+    ? 0
+    : Number(body?.totalCount ?? 0) || 0;
   const regionHint = params.prtcptLmtRgnCd
     ? regionLabelForCode(params.prtcptLmtRgnCd)
     : "";
 
-  const items = extractItems(payload)
+  const rawRows = extractItems(payload);
+  const items = rawRows
     .map((row) => mapApiItem(row, params.bizType, regionHint))
     .filter((x): x is BidApiItem => Boolean(x));
 
+  // API는 건수가 있는데 매핑에서 전부 버린 경우 — 호출측에서 totalCount로 구분
+  if (totalCount > 0 && rawRows.length > 0 && items.length === 0) {
+    throw new Error(
+      `나라장터 응답 ${totalCount}건이나 bidNtceNo 매핑 결과가 0건입니다. 응답 필드명을 확인하세요.`,
+    );
+  }
+
   return { items, totalCount, pageNo, numOfRows };
 }
+
+export type BidApiFetchAllResult = {
+  items: BidApiItem[];
+  /** 첫 페이지 기준 API totalCount (해당 조건 전체 건수) */
+  apiTotalCount: number;
+};
 
 /** 한 조건의 전체 페이지 순회 (상한으로 폭주 방지) */
 export async function fetchAllBidPpsPages(
   params: Omit<BidSearchParams, "pageNo">,
   maxPages = 20,
-): Promise<BidApiItem[]> {
+): Promise<BidApiFetchAllResult> {
   const out: BidApiItem[] = [];
   let pageNo = 1;
   let totalCount = Infinity;
+  let apiTotalCount = 0;
 
   while (pageNo <= maxPages && out.length < totalCount) {
     const page = await fetchBidPpsPage({ ...params, pageNo });
+    if (pageNo === 1) apiTotalCount = page.totalCount;
     totalCount = page.totalCount;
     out.push(...page.items);
     if (page.items.length === 0) break;
@@ -343,5 +407,5 @@ export async function fetchAllBidPpsPages(
     pageNo += 1;
   }
 
-  return out;
+  return { items: out, apiTotalCount };
 }
