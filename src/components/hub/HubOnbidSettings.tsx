@@ -22,12 +22,14 @@ import {
 type Props = {
   settings: OnbidSettings;
   apiKeyConfigured: boolean;
+  apiKeyStatusLabel?: string;
   loadError?: string | null;
 };
 
 export function HubOnbidSettings({
   settings,
   apiKeyConfigured,
+  apiKeyStatusLabel,
   loadError = null,
 }: Props) {
   const { role } = useHubRole();
@@ -87,8 +89,12 @@ export function HubOnbidSettings({
           관심·제외 키워드와 동산/차량/(선택)불용품 소스를 고를 수 있습니다.
         </p>
         <p className="text-xs text-fg-muted">
-          ONBID_API_KEY:{" "}
-          {apiKeyConfigured ? "등록됨" : "미등록 (실수집 불가)"} · 최근 수집{" "}
+          API 키:{" "}
+          {apiKeyStatusLabel ??
+            (apiKeyConfigured
+              ? "등록됨"
+              : "미등록 — Production ONBID_API_KEY + Redeploy")}{" "}
+          · 최근 수집{" "}
           {settings.lastCollectAt
             ? formatOnbidDateTime(settings.lastCollectAt)
             : "없음"}

@@ -3,9 +3,13 @@ import { runOnbidCollect } from "@/lib/hub/onbid-collect";
 import { canUseServiceRoleForOnbidCollect } from "@/lib/hub/onbid";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { canManageOnbidCollect } from "@/lib/hub/roles";
-import { isOnbidApiKeyConfigured } from "@/lib/hub/onbid-env";
+import {
+  getOnbidApiKeySource,
+  isOnbidApiKeyConfigured,
+} from "@/lib/hub/onbid-env";
 import { build_onbid_alert_summary } from "@/lib/hub/onbid";
 
+export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 function cronAuthorized(request: Request): boolean {

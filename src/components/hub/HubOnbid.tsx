@@ -44,6 +44,7 @@ type Props = {
   settings: OnbidSettings;
   mode: "mock" | "authenticated";
   apiKeyConfigured: boolean;
+  apiKeyStatusLabel?: string;
   loadError?: string | null;
 };
 
@@ -52,6 +53,7 @@ export function HubOnbid({
   settings,
   mode,
   apiKeyConfigured,
+  apiKeyStatusLabel,
   loadError = null,
 }: Props) {
   const { role } = useHubRole();
@@ -189,9 +191,12 @@ export function HubOnbid({
           role="status"
         >
           <p>
-            ONBID_API_KEY:{" "}
+            API 키:{" "}
             <strong className="text-fg">
-              {apiKeyConfigured ? "등록됨" : "미등록 (실수집 불가)"}
+              {apiKeyStatusLabel ??
+                (apiKeyConfigured
+                  ? "등록됨"
+                  : "미등록 — Vercel Production에 ONBID_API_KEY 추가 후 Redeploy")}
             </strong>
             {" · "}
             지역{" "}
@@ -271,7 +276,7 @@ export function HubOnbid({
           <li className="py-8 text-sm text-fg-muted">
             {apiKeyConfigured
               ? "표시할 물건이 없습니다. 설정을 확인한 뒤 「지금 즉시 수집」을 눌러 주세요."
-              : "ONBID_API_KEY 가 없어 실수집할 수 없습니다. Vercel Production / Cursor Secrets에 등록하세요."}
+              : "키가 없어 실수집할 수 없습니다. Vercel → Project → Settings → Environment Variables → Production에 ONBID_API_KEY 를 넣고 Redeploy 하세요. (값은 채팅에 붙이지 마세요)"}
           </li>
         ) : (
           filtered.map((item) => {
