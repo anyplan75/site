@@ -1,9 +1,6 @@
 import { HubOnbid } from "@/components/hub/HubOnbid";
 import { getOnbidSettings, listOnbidItems } from "@/lib/hub/onbid";
-import {
-  isOnbidApiKeyConfigured,
-  isOnbidMockMode,
-} from "@/lib/hub/onbid-env";
+import { isOnbidApiKeyConfigured } from "@/lib/hub/onbid-env";
 import { listMockOnbidItems } from "@/lib/hub/onbid-shared";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
@@ -12,7 +9,8 @@ export const maxDuration = 120;
 export default async function HubOnbidPage() {
   const session = await getHubAuthSession();
   const apiKeyConfigured = isOnbidApiKeyConfigured();
-  const mockMode = isOnbidMockMode();
+  // mock 표시는 키 없을 때만 (키가 있으면 실수집)
+  const mockMode = !apiKeyConfigured;
 
   if (!session.signedIn) {
     return (

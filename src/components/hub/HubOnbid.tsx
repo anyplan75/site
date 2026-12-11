@@ -195,7 +195,7 @@ export function HubOnbid({
             <strong className="text-fg">
               {apiKeyConfigured ? "등록됨" : "미등록"}
             </strong>
-            {mockMode ? " · MOCK_MODE=true" : ""}
+            {mockMode ? " · 키 없음→mock 샘플" : ""}
             {" · "}
             지역{" "}
             {settings.regions.length > 0

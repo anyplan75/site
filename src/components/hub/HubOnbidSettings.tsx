@@ -90,7 +90,7 @@ export function HubOnbidSettings({
         </p>
         <p className="text-xs text-fg-muted">
           ONBID_API_KEY: {apiKeyConfigured ? "등록됨" : "미등록"}
-          {mockMode ? " · MOCK_MODE" : ""} · 최근 수집{" "}
+          {mockMode ? " · 키 없음→mock" : ""} · 최근 수집{" "}
           {settings.lastCollectAt
             ? formatOnbidDateTime(settings.lastCollectAt)
             : "없음"}

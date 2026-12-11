@@ -1,9 +1,6 @@
 import { HubOnbidSettings } from "@/components/hub/HubOnbidSettings";
 import { getOnbidSettings } from "@/lib/hub/onbid";
-import {
-  isOnbidApiKeyConfigured,
-  isOnbidMockMode,
-} from "@/lib/hub/onbid-env";
+import { isOnbidApiKeyConfigured } from "@/lib/hub/onbid-env";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { canManageOnbidCollect } from "@/lib/hub/roles";
 import { redirect } from "next/navigation";
@@ -19,13 +16,14 @@ export default async function HubOnbidSettingsPage() {
   }
 
   const { settings, error } = await getOnbidSettings();
+  const apiKeyConfigured = isOnbidApiKeyConfigured();
 
   return (
     <HubOnbidSettings
       settings={settings}
       loadError={error ?? null}
-      apiKeyConfigured={isOnbidApiKeyConfigured()}
-      mockMode={isOnbidMockMode()}
+      apiKeyConfigured={apiKeyConfigured}
+      mockMode={!apiKeyConfigured}
     />
   );
 }

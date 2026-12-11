@@ -12,10 +12,7 @@ import {
   fetchDisusePages,
   type OnbidApiItem,
 } from "@/lib/hub/onbid-api";
-import {
-  isOnbidApiKeyConfigured,
-  isOnbidMockMode,
-} from "@/lib/hub/onbid-env";
+import { isOnbidApiKeyConfigured } from "@/lib/hub/onbid-env";
 import {
   getOnbidSettings,
   getOnbidSettingsWithServiceRole,
@@ -89,14 +86,14 @@ export async function runOnbidCollect(options?: {
   useServiceRole?: boolean;
 }): Promise<OnbidCollectResult> {
   const useServiceRole = Boolean(options?.useServiceRole);
-  const mockMode = isOnbidMockMode();
 
-  if (mockMode) {
+  // mock은 키 없을 때만. 키가 있으면 항상 실 API (ONBID_MOCK_MODE 무시)
+  if (!isOnbidApiKeyConfigured()) {
     const items = mockItemsToApi();
     const up = await upsertCollectedOnbidItems(items, { useServiceRole });
     const message = up.error
-      ? `mock 저장 실패: ${up.error}`
-      : `ONBID_MOCK_MODE — 샘플 ${items.length}건 (추가 ${up.inserted} · 갱신 ${up.updated} · 동일 ${up.skipped})`;
+      ? `ONBID_API_KEY 미설정 · mock 저장 실패: ${up.error}`
+      : `ONBID_API_KEY 미설정 — 샘플 ${items.length}건 (추가 ${up.inserted} · 갱신 ${up.updated} · 동일 ${up.skipped}). Vercel Production / Cursor / .env.local 에 키를 등록하면 실수집합니다.`;
     await markOnbidCollectResult({
       ok: !up.error,
       message,
@@ -113,24 +110,6 @@ export async function runOnbidCollect(options?: {
       unchanged: up.skipped,
       filteredOut: 0,
       apiTotalCount: items.length,
-    };
-  }
-
-  if (!isOnbidApiKeyConfigured()) {
-    const message =
-      "ONBID_API_KEY 미설정 — 실수집을 건너뛰었습니다. 키 전 개발은 ONBID_MOCK_MODE=true 를 쓰거나 Vercel/Cursor Secrets / .env.local 에 ONBID_API_KEY 를 등록하세요.";
-    await markOnbidCollectResult({ ok: false, message, useServiceRole });
-    return {
-      ok: false,
-      skipped: true,
-      mock: false,
-      message,
-      fetched: 0,
-      inserted: 0,
-      updated: 0,
-      unchanged: 0,
-      filteredOut: 0,
-      apiTotalCount: 0,
     };
   }
 

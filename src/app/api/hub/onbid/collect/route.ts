@@ -3,10 +3,7 @@ import { runOnbidCollect } from "@/lib/hub/onbid-collect";
 import { canUseServiceRoleForOnbidCollect } from "@/lib/hub/onbid";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { canManageOnbidCollect } from "@/lib/hub/roles";
-import {
-  isOnbidApiKeyConfigured,
-  isOnbidMockMode,
-} from "@/lib/hub/onbid-env";
+import { isOnbidApiKeyConfigured } from "@/lib/hub/onbid-env";
 import { build_onbid_alert_summary } from "@/lib/hub/onbid";
 
 export const maxDuration = 120;
@@ -66,7 +63,7 @@ export async function POST(request: Request) {
     filteredOut: result.filteredOut,
     apiTotalCount: result.apiTotalCount,
     apiKeyConfigured: isOnbidApiKeyConfigured(),
-    mockMode: isOnbidMockMode(),
+    mockMode: result.mock,
     alertSummary: alert.message,
   });
 }
