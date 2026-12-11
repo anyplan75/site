@@ -17,6 +17,9 @@ import {
   type BidBizType,
 } from "@/lib/hub/bidding-shared";
 
+/** 전국·7일 PPSSrch는 페이지 순회가 길어질 수 있음 (Vercel Pro 기준) */
+export const maxDuration = 60;
+
 export type BidActionState = {
   ok?: boolean;
   error?: string;

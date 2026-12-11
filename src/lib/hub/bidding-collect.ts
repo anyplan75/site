@@ -162,6 +162,15 @@ export async function runBidCollect(options?: {
         : "키워드 없음",
     ].join(" · ");
 
+    // upsert 전에 배너 갱신 — 대량 저장 중 타임아웃 돼도 조회 결과는 남김
+    if (list.length > 0) {
+      await markCollectResult({
+        ok: true,
+        message: `조회 완료 · API totalCount ${apiTotalCount} · 저장대상 ${list.length}건 저장 중… · ${filterHint} · 기간 ${inqryBgnDt}~${inqryEndDt}`,
+        useServiceRole,
+      });
+    }
+
     if (list.length === 0) {
       const tip =
         apiTotalCount > 0

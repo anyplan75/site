@@ -4,6 +4,9 @@ import { isNarajangteoApiKeyConfigured } from "@/lib/hub/bidding-env";
 import { listMockBidNotices } from "@/lib/hub/bidding-shared";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
+/** 즉시 수집 서버 액션 타임아웃 (전국·7일) */
+export const maxDuration = 60;
+
 export default async function HubBiddingPage() {
   const session = await getHubAuthSession();
   const apiKeyConfigured = isNarajangteoApiKeyConfigured();
