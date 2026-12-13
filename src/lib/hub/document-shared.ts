@@ -32,13 +32,18 @@ export const DOCUMENT_CATEGORIES = [
   "서식",
   "증명",
   "회사양식",
+  "견적",
   "가이드",
   "일반",
 ] as const;
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 
 /** 목록에서 한눈에 보이게 살짝 강조할 분류 */
-export const DOCUMENT_CATEGORY_EMPHASIS = new Set<string>(["서식", "증명"]);
+export const DOCUMENT_CATEGORY_EMPHASIS = new Set<string>([
+  "서식",
+  "증명",
+  "견적",
+]);
 
 export function isDocumentCategory(value: string): value is DocumentCategory {
   return (DOCUMENT_CATEGORIES as readonly string[]).includes(value);
