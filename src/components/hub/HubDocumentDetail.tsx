@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import { useHubAppMode } from "@/components/hub/useHubAppMode";
 import {
+  DOCUMENT_CATEGORY_EMPHASIS,
   DOCUMENT_SOURCE_LABEL,
   HUB_VISIBILITY_LABEL,
   type HubDocumentRecord,
@@ -51,7 +52,15 @@ export function HubDocumentDetail({
           ← 문서 목록
         </Link>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-fg-muted">
-          <span>{doc.category}</span>
+          <span
+            className={
+              DOCUMENT_CATEGORY_EMPHASIS.has(doc.category)
+                ? "font-medium text-accent"
+                : undefined
+            }
+          >
+            {doc.category}
+          </span>
           <span>{HUB_VISIBILITY_LABEL[doc.visibility]}</span>
           <span>{DOCUMENT_SOURCE_LABEL[doc.sourceType]}</span>
           <time dateTime={doc.updated}>갱신 {doc.updated}</time>

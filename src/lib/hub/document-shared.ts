@@ -24,6 +24,40 @@ export const DOCUMENT_SOURCE_LABEL: Record<DocumentSourceType, string> = {
   file: "파일",
 };
 
+/**
+ * 문서함 표준 분류 — DB는 자유 텍스트 `category`를 유지하고,
+ * UI에서는 이 목록을 우선 탭·선택지로 씁니다. 그 외 값은 그대로 표시됩니다.
+ */
+export const DOCUMENT_CATEGORIES = [
+  "서식",
+  "증명",
+  "회사양식",
+  "가이드",
+  "일반",
+] as const;
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+
+/** 목록에서 한눈에 보이게 살짝 강조할 분류 */
+export const DOCUMENT_CATEGORY_EMPHASIS = new Set<string>(["서식", "증명"]);
+
+export function isDocumentCategory(value: string): value is DocumentCategory {
+  return (DOCUMENT_CATEGORIES as readonly string[]).includes(value);
+}
+
+/** 표준 분류를 앞에, 그다음 데이터에만 있는 커스텀 분류(가나다) */
+export function orderDocumentCategories(present: Iterable<string>): string[] {
+  const set = new Set(
+    [...present].map((c) => c.trim()).filter((c) => c.length > 0),
+  );
+  const ordered: string[] = [];
+  for (const c of DOCUMENT_CATEGORIES) {
+    ordered.push(c);
+    set.delete(c);
+  }
+  const rest = [...set].sort((a, b) => a.localeCompare(b, "ko"));
+  return [...ordered, ...rest];
+}
+
 export type HubDocumentRecord = {
   id: string;
   title: string;
