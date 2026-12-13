@@ -5,6 +5,13 @@ import { useActionState } from "react";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import { useHubAppMode } from "@/components/hub/useHubAppMode";
 import {
+  brandLogoEpsFileName,
+  brandLogoEpsPath,
+  brandLogoPngFileName,
+  brandLogoPngPath,
+  resolveBrandLogoSlug,
+} from "@/lib/hub/brand-logo-assets";
+import {
   DOCUMENT_CATEGORY_EMPHASIS,
   DOCUMENT_SOURCE_LABEL,
   HUB_VISIBILITY_LABEL,
@@ -39,9 +46,26 @@ export function HubDocumentDetail({
     FormData
   >(deleteHubDocumentAction, {});
 
+  const brandSlug = resolveBrandLogoSlug({
+    id: doc.id,
+    fileName: doc.fileName,
+    url: doc.url || doc.openUrl,
+    category: doc.category,
+  });
+  const previewSrc = brandSlug ? brandLogoPngPath(brandSlug) : null;
+  const pngHref = brandSlug
+    ? brandLogoPngPath(brandSlug)
+    : doc.openUrl || doc.url;
+  const pngFileName = brandSlug
+    ? brandLogoPngFileName(brandSlug)
+    : doc.fileName;
+  const epsHref = brandSlug ? brandLogoEpsPath(brandSlug) : null;
+  const epsFileName = brandSlug ? brandLogoEpsFileName(brandSlug) : null;
+
   const openHref = doc.openUrl || doc.url;
-  const hasFile = Boolean(doc.storagePath) || Boolean(openHref);
-  const isPngDownload =
+  const hasFile =
+    Boolean(doc.storagePath) || Boolean(openHref) || Boolean(brandSlug);
+  const isPngDownload = Boolean(brandSlug) ||
     doc.mimeType === "image/png" ||
     doc.fileName.toLowerCase().endsWith(".png") ||
     doc.category === "로고";
@@ -113,9 +137,20 @@ export function HubDocumentDetail({
         <p className="text-base leading-relaxed text-fg-muted">{doc.summary}</p>
       ) : null}
 
+      {previewSrc ? (
+        <div className="overflow-hidden rounded-md border border-line bg-white p-6">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 공개 정적 PNG 미리보기 */}
+          <img
+            src={previewSrc}
+            alt={`${doc.title} 미리보기`}
+            className="mx-auto h-auto max-h-48 w-auto max-w-full object-contain"
+          />
+        </div>
+      ) : null}
+
       {hasFile ? (
-        <div className="space-y-2">
-          {doc.fileName ? (
+        <div className="space-y-3">
+          {doc.fileName && !brandSlug ? (
             <p className="text-sm text-fg-muted">
               {doc.fileName}
               {doc.byteSize ? (
@@ -124,7 +159,28 @@ export function HubDocumentDetail({
               {doc.storagePath ? <span> · Storage</span> : null}
             </p>
           ) : null}
-          {openHref ? (
+          {brandSlug ? (
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {pngHref ? (
+                <a
+                  href={pngHref}
+                  download={pngFileName || undefined}
+                  className="text-accent transition-opacity hover:opacity-80"
+                >
+                  PNG 다운로드 →
+                </a>
+              ) : null}
+              {epsHref && epsFileName ? (
+                <a
+                  href={epsHref}
+                  download={epsFileName}
+                  className="text-accent transition-opacity hover:opacity-80"
+                >
+                  EPS 다운로드 ({brandSlug}) →
+                </a>
+              ) : null}
+            </div>
+          ) : openHref ? (
             <p>
               <a
                 href={openHref}
@@ -145,6 +201,13 @@ export function HubDocumentDetail({
               다시 열어 주세요.
             </p>
           )}
+          {brandSlug ? (
+            <p className="text-sm text-fg-muted">
+              PNG는 바로 쓰기용, EPS는 Illustrator·Affinity 등에서 수정용
+              원본입니다. 파일명: {brandLogoPngFileName(brandSlug)} ·{" "}
+              {brandLogoEpsFileName(brandSlug)}
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className="text-sm text-fg-muted">
