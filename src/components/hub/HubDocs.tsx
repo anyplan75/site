@@ -6,7 +6,10 @@ import {
   HubListSearch,
   matchesHubSearch,
 } from "@/components/hub/HubListSearch";
-import { useHubRole } from "@/components/hub/HubRoleContext";
+import {
+  useHubRole,
+  useHubTabAccess,
+} from "@/components/hub/HubRoleContext";
 import { HubLogoPreview } from "@/components/hub/HubLogoPreview";
 import {
   brandLogoPngPath,
@@ -50,6 +53,9 @@ export function HubDocs({
   mode,
 }: HubDocsProps) {
   const { role } = useHubRole();
+  const docsAccess = useHubTabAccess("docs");
+  const canEditDocs =
+    docsAccess.canEdit || (mode === "mock" && canManageContent(role));
   const [query, setQuery] = useState("");
   const [categoryTab, setCategoryTab] = useState<CategoryTab>("all");
   const deferredQuery = useDeferredValue(query);
@@ -107,7 +113,7 @@ export function HubDocs({
             >
               견적서 작성
             </Link>
-            {canManageContent(role) ? (
+            {canEditDocs ? (
               mode === "authenticated" ? (
                 <Link
                   href={newHref}
@@ -203,12 +209,12 @@ export function HubDocs({
                 ? `「${categoryTab}」분류에 아직 문서가 없습니다.`
                 : "검색 결과가 없습니다."}
           </p>
-          {canManageContent(role) &&
+          {canEditDocs &&
           mode === "authenticated" &&
           (roleList.length === 0 ||
             (categoryTab !== "all" && byCategory.length === 0)) ? (
             <p>
-              관리자는{" "}
+              권한이 있으면{" "}
               <Link href={newHref} className="text-accent hover:opacity-80">
                 문서 등록
               </Link>

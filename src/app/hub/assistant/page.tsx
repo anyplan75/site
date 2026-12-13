@@ -7,6 +7,7 @@ import {
   listRecentAiTurns,
 } from "@/lib/hub/ai-assistant";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { requireHubTabView } from "@/lib/hub/require-tab";
 import { listAssignableMembers, listHubProjects } from "@/lib/hub/projects";
 import { canEditProject } from "@/lib/hub/roles";
 import { isAiTask, type AiTask } from "@/lib/hub/ai-shared";
@@ -21,6 +22,10 @@ export default async function HubAssistantPage({ searchParams }: PageProps) {
 
   if (session.authConfigured && !session.signedIn) {
     redirect("/login");
+  }
+
+  if (session.signedIn) {
+    await requireHubTabView("assistant");
   }
 
   const status = getAiAssistantStatus();

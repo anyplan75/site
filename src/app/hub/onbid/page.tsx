@@ -7,6 +7,7 @@ import {
 } from "@/lib/hub/onbid-env";
 import { DEFAULT_ONBID_SETTINGS } from "@/lib/hub/onbid-shared";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { requireHubTabView } from "@/lib/hub/require-tab";
 
 /** connection()으로 런타임 env 반영 (cacheComponents와 force-dynamic 비호환) */
 export const maxDuration = 120;
@@ -28,6 +29,8 @@ export default async function HubOnbidPage() {
       />
     );
   }
+
+  await requireHubTabView("onbid");
 
   const [itemsResult, settingsResult] = await Promise.all([
     listOnbidItems("all"),

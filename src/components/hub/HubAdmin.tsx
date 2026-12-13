@@ -404,6 +404,11 @@ function HubAdminPanel({
         </h1>
         <p className="max-w-xl text-base leading-relaxed text-fg-muted">
           멤버를 초대하고 역할을 바꿉니다. 관리자 / 임원 / 사원 / 파트너.
+          탭별 보기·수정은{" "}
+          <Link href="/hub/permissions" className="text-accent hover:underline">
+            권한
+          </Link>
+          에서 지정합니다.
         </p>
         {mode === "mock" ? (
           <p className="max-w-xl text-sm leading-relaxed text-fg-muted">

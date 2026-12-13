@@ -5,6 +5,7 @@ import {
 } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { requireHubTabEdit } from "@/lib/hub/require-tab";
 import {
   createHubDocSignedUrl,
   removeHubDocFile,
@@ -321,8 +322,12 @@ export async function createHubDocument(
   }
 
   const session = await getHubAuthSession();
-  if (!session.signedIn || session.role !== "admin") {
-    return { ok: false, error: "관리자만 문서를 등록할 수 있습니다." };
+  if (!session.signedIn) {
+    return { ok: false, error: "로그인이 필요합니다." };
+  }
+  const editGate = await requireHubTabEdit("docs");
+  if (!editGate.ok) {
+    return { ok: false, error: editGate.error };
   }
 
   const documentId = crypto.randomUUID();
@@ -411,8 +416,12 @@ export async function updateHubDocument(
   }
 
   const session = await getHubAuthSession();
-  if (!session.signedIn || session.role !== "admin") {
-    return { ok: false, error: "관리자만 문서를 수정할 수 있습니다." };
+  if (!session.signedIn) {
+    return { ok: false, error: "로그인이 필요합니다." };
+  }
+  const editGate = await requireHubTabEdit("docs");
+  if (!editGate.ok) {
+    return { ok: false, error: editGate.error };
   }
 
   let uploadedPath = "";
@@ -549,8 +558,12 @@ export async function deleteHubDocument(
   }
 
   const session = await getHubAuthSession();
-  if (!session.signedIn || session.role !== "admin") {
-    return { ok: false, error: "관리자만 문서를 삭제할 수 있습니다." };
+  if (!session.signedIn) {
+    return { ok: false, error: "로그인이 필요합니다." };
+  }
+  const editGate = await requireHubTabEdit("docs");
+  if (!editGate.ok) {
+    return { ok: false, error: editGate.error };
   }
 
   try {

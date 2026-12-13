@@ -33,9 +33,10 @@ export type HubSection =
   | "assistant"
   | "bidding"
   | "onbid"
-  | "admin";
+  | "admin"
+  | "permissions";
 
-/** 역할별 메뉴 노출 */
+/** 역할별 메뉴 노출 (탭 권한 덮어쓰기 없을 때 기본값) */
 export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
   admin: [
     "home",
@@ -48,6 +49,7 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
     "bidding",
     "onbid",
     "admin",
+    "permissions",
   ],
   executive: [
     "home",
@@ -59,6 +61,7 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
     "assistant",
     "bidding",
     "onbid",
+    "permissions",
   ],
   staff: [
     "home",
@@ -74,14 +77,19 @@ export const HUB_ROLE_SECTIONS: Record<HubRole, HubSection[]> = {
   partner: ["home", "docs", "schedule", "projects", "messages", "assistant"],
 };
 
-/** 역할별 쓰기(게시·업로드 안내) 가능 여부 — UI 표시용 */
+/** 역할별 쓰기(게시·업로드 안내) 가능 여부 — UI 표시용 (탭 권한 없으면 관리자만) */
 export function canManageContent(role: HubRole): boolean {
   return role === "admin";
 }
 
-/** 관리자 화면(/hub/admin) 접근 */
+/** 관리자 화면(/hub/admin) 접근 — 초대·역할 변경 */
 export function canAccessAdmin(role: HubRole): boolean {
   return role === "admin";
+}
+
+/** 탭·문서 권한 지정 UI — 관리자·임원 */
+export function canManagePermissions(role: HubRole): boolean {
+  return role === "admin" || role === "executive";
 }
 
 /** 프로젝트 생성 — 관리자만 */
