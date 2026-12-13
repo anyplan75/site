@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import {
+  DOCUMENT_CATEGORIES,
   DOCUMENT_SOURCE_LABEL,
   DOCUMENT_SOURCE_TYPES,
   HUB_VISIBILITIES,
   HUB_VISIBILITY_LABEL,
+  isDocumentCategory,
   type DocumentSourceType,
   type HubDocumentRecord,
   type HubVisibility,
@@ -19,7 +21,7 @@ import {
 } from "@/app/hub/docs/actions";
 
 type HubDocumentFormProps =
-  | { mode: "create" }
+  | { mode: "create"; defaultCategory?: string }
   | { mode: "edit"; document: HubDocumentRecord };
 
 function formatBytes(n: number | null): string {
@@ -40,11 +42,27 @@ export function HubDocumentForm(props: HubDocumentFormProps) {
   const doc = isEdit ? props.document : null;
   const defaultVisibility: HubVisibility = doc?.visibility ?? "internal";
   const defaultSource: DocumentSourceType = doc?.sourceType ?? "link";
+  const initialCategory =
+    doc?.category ??
+    (props.mode === "create" && props.defaultCategory
+      ? props.defaultCategory
+      : "일반");
+  const knownInitial = isDocumentCategory(initialCategory);
+  const [categoryChoice, setCategoryChoice] = useState<string>(
+    knownInitial ? initialCategory : "__custom__",
+  );
+  const [customCategory, setCustomCategory] = useState(
+    knownInitial ? "" : initialCategory,
+  );
   const [sourceType, setSourceType] =
     useState<DocumentSourceType>(defaultSource);
   const [clearStorage, setClearStorage] = useState(false);
   const hasStoredFile = Boolean(doc?.storagePath) && !clearStorage;
   const maxMb = Math.round(HUB_DOCS_MAX_BYTES / (1024 * 1024));
+  const categoryValue =
+    categoryChoice === "__custom__"
+      ? customCategory.trim() || "일반"
+      : categoryChoice;
 
   return (
     <form action={formAction} className="mx-auto max-w-2xl space-y-6">
@@ -83,19 +101,41 @@ export function HubDocumentForm(props: HubDocumentFormProps) {
         />
       </div>
 
+      <input type="hidden" name="category" value={categoryValue} />
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <label htmlFor="doc-category" className="block text-sm text-fg">
             분류
           </label>
-          <input
+          <select
             id="doc-category"
-            name="category"
-            defaultValue={doc?.category ?? "일반"}
-            maxLength={80}
+            value={categoryChoice}
+            onChange={(e) => setCategoryChoice(e.target.value)}
             className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
-            placeholder="브랜드, 현장, 영업…"
-          />
+          >
+            {DOCUMENT_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+            <option value="__custom__">기타 (직접 입력)</option>
+          </select>
+          {categoryChoice === "__custom__" ? (
+            <input
+              id="doc-category-custom"
+              value={customCategory}
+              onChange={(e) => setCustomCategory(e.target.value)}
+              maxLength={80}
+              className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+              placeholder="예: 현장, 연락처…"
+              aria-label="기타 분류 이름"
+            />
+          ) : (
+            <p className="text-xs text-fg-muted">
+              서식·증명·회사양식은 목록 탭에서 바로 찾을 수 있습니다.
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
