@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { HubDocumentForm } from "@/components/hub/HubDocumentForm";
+import { checkCanEditHubDocument } from "@/lib/hub/document-permissions";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { getHubDocument } from "@/lib/hub/documents";
+import { requireHubTabView } from "@/lib/hub/require-tab";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -15,7 +17,11 @@ export default async function HubDocumentEditPage({ params }: PageProps) {
   if (!session.authConfigured || !session.signedIn) {
     redirect("/login");
   }
-  if (session.role !== "admin") {
+
+  await requireHubTabView("docs");
+
+  const { canEdit } = await checkCanEditHubDocument(id);
+  if (!canEdit) {
     redirect(`/hub/docs/${id}`);
   }
 

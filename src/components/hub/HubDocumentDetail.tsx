@@ -21,7 +21,10 @@ import {
   HUB_VISIBILITY_LABEL,
   type HubDocumentRecord,
 } from "@/lib/hub/document-shared";
-import { canManageContent } from "@/lib/hub/roles";
+import { HubDocumentPermissions } from "@/components/hub/HubDocumentPermissions";
+import { canManageContent, canManagePermissions } from "@/lib/hub/roles";
+import type { HubMemberRow } from "@/lib/hub/member-rows";
+import type { HubDocumentPermissionEntry } from "@/lib/hub/document-permissions-shared";
 import {
   deleteHubDocumentAction,
   type DocumentFormState,
@@ -30,6 +33,10 @@ import {
 type HubDocumentDetailProps = {
   document: HubDocumentRecord;
   mode: "mock" | "authenticated";
+  /** 서버 can_edit_hub_document 결과 (없으면 탭 수정만) */
+  canEditDocument?: boolean;
+  members?: HubMemberRow[];
+  permissionRows?: HubDocumentPermissionEntry[];
 };
 
 function formatBytes(n: number | null): string {
@@ -42,11 +49,18 @@ function formatBytes(n: number | null): string {
 export function HubDocumentDetail({
   document: doc,
   mode,
+  canEditDocument,
+  members = [],
+  permissionRows = [],
 }: HubDocumentDetailProps) {
   const { role } = useHubRole();
   const docsAccess = useHubTabAccess("docs");
   const canEditDocs =
-    docsAccess.canEdit || (mode === "mock" && canManageContent(role));
+    (canEditDocument ?? docsAccess.canEdit) ||
+    (mode === "mock" && canManageContent(role));
+  const canManageDocAcl =
+    canManagePermissions(role) ||
+    (mode === "mock" && canManagePermissions(role));
   const isApp = useHubAppMode();
   const [state, formAction, pending] = useActionState<
     DocumentFormState,
@@ -218,6 +232,15 @@ export function HubDocumentDetail({
           연결된 파일이나 주소가 없습니다.
         </p>
       )}
+
+      {mode === "authenticated" && canManageDocAcl ? (
+        <HubDocumentPermissions
+          documentId={doc.id}
+          members={members}
+          initialRows={permissionRows}
+          canManage
+        />
+      ) : null}
     </article>
   );
 }
