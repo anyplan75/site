@@ -133,7 +133,7 @@ export function HubDocumentForm(props: HubDocumentFormProps) {
             />
           ) : (
             <p className="text-xs text-fg-muted">
-              서식·증명·회사양식은 목록 탭에서 바로 찾을 수 있습니다.
+              서식·증명·회사양식·로고는 목록 탭에서 바로 찾을 수 있습니다.
             </p>
           )}
         </div>

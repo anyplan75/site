@@ -34,7 +34,7 @@ export default async function HubDocumentNewPage({ searchParams }: PageProps) {
           문서 등록
         </h1>
         <p className="max-w-xl text-sm text-fg-muted">
-          분류(서식·증명·회사양식 등)를 고른 뒤 웹 링크·Drive 주소 또는 파일을
+          분류(서식·증명·회사양식·로고 등)를 고른 뒤 웹 링크·Drive 주소 또는 파일을
           올립니다.
         </p>
       </div>
