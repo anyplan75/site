@@ -8,6 +8,10 @@ import {
 } from "@/components/hub/HubListSearch";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import {
+  brandLogoPngPath,
+  resolveBrandLogoSlug,
+} from "@/lib/hub/brand-logo-assets";
+import {
   DOCUMENT_CATEGORY_EMPHASIS,
   DOCUMENT_SOURCE_LABEL,
   HUB_VISIBILITY_LABEL,
@@ -90,8 +94,9 @@ export function HubDocs({
               문서
             </h1>
             <p className="max-w-xl text-base text-fg-muted">
-              서식·증명·회사양식·로고·견적과 가이드를 분류별로 모아 둡니다. 웹
-              링크·Drive 주소뿐 아니라 Storage로 실파일도 올릴 수 있습니다.
+              서식·증명·회사양식·로고·견적과 가이드를 분류별로 모아 둡니다. 로고는
+              미리보기와 PNG·EPS 다운로드를 제공합니다. 웹 링크·Drive·Storage
+              실파일도 올릴 수 있습니다.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -212,36 +217,57 @@ export function HubDocs({
         </div>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
-          {list.map((d) => (
-            <li key={d.id}>
-              <Link
-                href={`/hub/docs/${d.id}`}
-                className="flex flex-col gap-1 py-5 transition-opacity hover:opacity-90 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
-              >
-                <div>
-                  <p className="text-xs text-fg-muted">
-                    <CategoryLabel category={d.category} />
-                    <span className="mx-2 text-line">·</span>
-                    {HUB_VISIBILITY_LABEL[d.visibility]}
-                    <span className="mx-2 text-line">·</span>
-                    {DOCUMENT_SOURCE_LABEL[d.sourceType]}
-                  </p>
-                  <h2 className="mt-1 text-lg font-medium text-fg">
-                    {d.title}
-                  </h2>
-                  <p className="mt-1 max-w-xl text-sm text-fg-muted">
-                    {d.summary}
-                  </p>
-                </div>
-                <time
-                  className="shrink-0 text-xs text-fg-muted"
-                  dateTime={d.updated}
+          {list.map((d) => {
+            const logoSlug = resolveBrandLogoSlug({
+              id: d.id,
+              fileName: d.fileName,
+              url: d.url || d.openUrl,
+              category: d.category,
+            });
+            const thumbSrc = logoSlug ? brandLogoPngPath(logoSlug) : null;
+            return (
+              <li key={d.id}>
+                <Link
+                  href={`/hub/docs/${d.id}`}
+                  className="flex flex-col gap-3 py-5 transition-opacity hover:opacity-90 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
                 >
-                  갱신 {d.updated}
-                </time>
-              </Link>
-            </li>
-          ))}
+                  <div className="flex min-w-0 items-start gap-4">
+                    {thumbSrc ? (
+                      <span className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-white p-1.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- 목록 썸네일 */}
+                        <img
+                          src={thumbSrc}
+                          alt=""
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </span>
+                    ) : null}
+                    <div className="min-w-0">
+                      <p className="text-xs text-fg-muted">
+                        <CategoryLabel category={d.category} />
+                        <span className="mx-2 text-line">·</span>
+                        {HUB_VISIBILITY_LABEL[d.visibility]}
+                        <span className="mx-2 text-line">·</span>
+                        {DOCUMENT_SOURCE_LABEL[d.sourceType]}
+                      </p>
+                      <h2 className="mt-1 text-lg font-medium text-fg">
+                        {d.title}
+                      </h2>
+                      <p className="mt-1 max-w-xl text-sm text-fg-muted">
+                        {d.summary}
+                      </p>
+                    </div>
+                  </div>
+                  <time
+                    className="shrink-0 text-xs text-fg-muted sm:self-center"
+                    dateTime={d.updated}
+                  >
+                    갱신 {d.updated}
+                  </time>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

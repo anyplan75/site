@@ -121,7 +121,8 @@ export const HUB_DOCS: HubDoc[] = [
   {
     id: "d-logo-anyplan",
     title: "anyplan 로고",
-    summary: "회사 anyplan 워드마크 PNG. 제안서·명함·슬라이드용.",
+    summary:
+      "회사 anyplan 워드마크. PNG 미리보기·다운로드 + EPS 원본(편집용).",
     category: "로고",
     updated: "2026-12-13",
     forPartner: true,
@@ -129,7 +130,7 @@ export const HUB_DOCS: HubDoc[] = [
   {
     id: "d-logo-jmedia",
     title: "JMEDIA 로고",
-    summary: "서브브랜드 JMEDIA 워드마크 PNG.",
+    summary: "서브브랜드 JMEDIA 워드마크. PNG + EPS(brand-download-jmedia).",
     category: "로고",
     updated: "2026-12-13",
     forPartner: true,
@@ -137,7 +138,7 @@ export const HUB_DOCS: HubDoc[] = [
   {
     id: "d-logo-emlite",
     title: "emlite 로고",
-    summary: "서브브랜드 emlite 워드마크 PNG.",
+    summary: "서브브랜드 emlite 워드마크. PNG + EPS(brand-download-emlite).",
     category: "로고",
     updated: "2026-12-13",
     forPartner: true,
@@ -145,7 +146,7 @@ export const HUB_DOCS: HubDoc[] = [
   {
     id: "d-logo-live-on",
     title: "LIVE ON 로고",
-    summary: "서브브랜드 LIVE ON 워드마크 PNG.",
+    summary: "서브브랜드 LIVE ON 워드마크. PNG + EPS(brand-download-live-on).",
     category: "로고",
     updated: "2026-12-13",
     forPartner: true,

@@ -11,26 +11,39 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    // 문서함용 브랜드 PNG — 바로 저장(푸터 footer-icon-* 와 파일명 분리)
-    const downloadPngs = [
+    // 문서함용 브랜드 자산 — PNG는 미리보기(img) + <a download>, EPS는 강제 저장
+    const cache = {
+      key: "Cache-Control",
+      value: "public, max-age=86400, stale-while-revalidate=604800",
+    } as const;
+    const pngs = [
       "brand-download-anyplan.png",
       "brand-download-jmedia.png",
       "brand-download-emlite.png",
       "brand-download-live-on.png",
     ] as const;
-    return downloadPngs.map((file) => ({
-      source: `/brand/${file}`,
-      headers: [
-        {
-          key: "Content-Disposition",
-          value: `attachment; filename="${file}"`,
-        },
-        {
-          key: "Cache-Control",
-          value: "public, max-age=86400, stale-while-revalidate=604800",
-        },
-      ],
-    }));
+    const epss = [
+      "brand-download-anyplan.eps",
+      "brand-download-jmedia.eps",
+      "brand-download-emlite.eps",
+      "brand-download-live-on.eps",
+    ] as const;
+    return [
+      ...pngs.map((file) => ({
+        source: `/brand/${file}`,
+        headers: [cache],
+      })),
+      ...epss.map((file) => ({
+        source: `/brand/${file}`,
+        headers: [
+          {
+            key: "Content-Disposition",
+            value: `attachment; filename="${file}"`,
+          },
+          cache,
+        ],
+      })),
+    ];
   },
   turbopack: {
     rules: {
