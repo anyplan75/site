@@ -90,7 +90,7 @@ export function HubDocs({
               문서
             </h1>
             <p className="max-w-xl text-base text-fg-muted">
-              서식·증명·회사양식·견적과 가이드를 분류별로 모아 둡니다. 웹
+              서식·증명·회사양식·로고·견적과 가이드를 분류별로 모아 둡니다. 웹
               링크·Drive 주소뿐 아니라 Storage로 실파일도 올릴 수 있습니다.
             </p>
           </div>
@@ -175,7 +175,7 @@ export function HubDocs({
         <HubListSearch
           value={query}
           onChange={setQuery}
-          placeholder="제목·요약·서식·증명 등 분류 검색"
+          placeholder="제목·요약·서식·로고·증명 등 분류 검색"
           label="문서 검색"
           resultCount={list.length}
           totalCount={byCategory.length}

@@ -41,6 +41,15 @@ export function HubDocumentDetail({
 
   const openHref = doc.openUrl || doc.url;
   const hasFile = Boolean(doc.storagePath) || Boolean(openHref);
+  const isPngDownload =
+    doc.mimeType === "image/png" ||
+    doc.fileName.toLowerCase().endsWith(".png") ||
+    doc.category === "로고";
+  const openLabel = isPngDownload
+    ? "PNG 다운로드"
+    : doc.sourceType === "file" || doc.storagePath
+      ? "파일 열기"
+      : "링크 열기";
 
   return (
     <article className="mx-auto max-w-2xl space-y-8">
@@ -119,15 +128,15 @@ export function HubDocumentDetail({
             <p>
               <a
                 href={openHref}
-                {...(isApp
+                download={
+                  isPngDownload && doc.fileName ? doc.fileName : undefined
+                }
+                {...(isApp || isPngDownload
                   ? {}
                   : { target: "_blank", rel: "noopener noreferrer" })}
                 className="text-accent transition-opacity hover:opacity-80"
               >
-                {doc.sourceType === "file" || doc.storagePath
-                  ? "파일 열기"
-                  : "링크 열기"}{" "}
-                →
+                {openLabel} →
               </a>
             </p>
           ) : (

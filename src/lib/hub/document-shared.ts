@@ -32,6 +32,7 @@ export const DOCUMENT_CATEGORIES = [
   "서식",
   "증명",
   "회사양식",
+  "로고",
   "견적",
   "가이드",
   "일반",
@@ -42,6 +43,7 @@ export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 export const DOCUMENT_CATEGORY_EMPHASIS = new Set<string>([
   "서식",
   "증명",
+  "로고",
   "견적",
 ]);
 
