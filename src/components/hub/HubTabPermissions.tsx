@@ -14,7 +14,7 @@ import {
   HUB_TAB_LABEL,
   type HubMemberTabPermissionRow,
   type HubTabKey,
-} from "@/lib/hub/tab-permissions";
+} from "@/lib/hub/tab-permissions-shared";
 
 type HubTabPermissionsProps = {
   mode: "mock" | "authenticated";

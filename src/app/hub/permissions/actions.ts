@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { HUB_ROLES, type HubRole } from "@/lib/hub/roles";
+import { saveMemberTabPermissions } from "@/lib/hub/tab-permissions";
 import {
   HUB_TAB_KEYS,
-  saveMemberTabPermissions,
   type HubTabKey,
-} from "@/lib/hub/tab-permissions";
+} from "@/lib/hub/tab-permissions-shared";
 
 export type SaveTabPermissionsState = {
   ok?: boolean;

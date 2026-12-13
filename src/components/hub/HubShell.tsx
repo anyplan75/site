@@ -23,7 +23,7 @@ import {
   buildDefaultTabPermissionMap,
   viewableSectionsFromMap,
   type HubTabPermissionMap,
-} from "@/lib/hub/tab-permissions";
+} from "@/lib/hub/tab-permissions-shared";
 
 const NAV: { section: HubSection; href: string; label: string }[] = [
   { section: "home", href: "/hub", label: "홈" },

@@ -5,13 +5,13 @@
 
 import { redirect } from "next/navigation";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { getMyHubTabPermissions } from "@/lib/hub/tab-permissions";
 import {
-  getMyHubTabPermissions,
   resolveTabAccess,
   tabEditDeniedMessage,
   tabViewDeniedMessage,
   type HubTabKey,
-} from "@/lib/hub/tab-permissions";
+} from "@/lib/hub/tab-permissions-shared";
 import type { HubRole } from "@/lib/hub/roles";
 
 export type HubTabGate =

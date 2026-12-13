@@ -18,7 +18,7 @@ import {
   resolveTabAccess,
   type HubTabKey,
   type HubTabPermissionMap,
-} from "@/lib/hub/tab-permissions";
+} from "@/lib/hub/tab-permissions-shared";
 
 const STORAGE_KEY = "anyplan-hub-role";
 

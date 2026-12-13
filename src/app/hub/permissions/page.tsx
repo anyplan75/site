@@ -9,10 +9,12 @@ import { getHubAuthSession } from "@/lib/hub/profile";
 import { requireHubTabView } from "@/lib/hub/require-tab";
 import {
   listHubTabPermissionOverrides,
-  resolveTabAccess,
   getMyHubTabPermissions,
-  type HubMemberTabPermissionRow,
 } from "@/lib/hub/tab-permissions";
+import {
+  resolveTabAccess,
+  type HubMemberTabPermissionRow,
+} from "@/lib/hub/tab-permissions-shared";
 
 export default function HubPermissionsPage() {
   return (
