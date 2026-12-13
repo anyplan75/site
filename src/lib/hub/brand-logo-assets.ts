@@ -1,6 +1,8 @@
 /**
  * 문서함 회사 로고 4종 — PNG 미리보기·EPS 원본 경로.
  * 푸터 footer-icon-* 와 파일명 분리 (brand-download-*).
+ * PNG는 원본 성격 유지(알파 투명이면 투명, 불투명 배경이면 그 배경 그대로).
+ * 강제 전부 투명·색 반전 하지 않음.
  */
 
 export const BRAND_LOGO_SLUGS = [
