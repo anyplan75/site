@@ -11,7 +11,7 @@ import {
   isAnyAiProviderConfigured,
   listAiProviders,
 } from "@/lib/hub/ai-env";
-import { completeWithBestProvider } from "@/lib/hub/ai-providers";
+import { runHubAgent } from "@/lib/hub/ai-agent";
 import { createShareItem } from "@/lib/hub/visibility";
 import { canEditProject } from "@/lib/hub/roles";
 import {
@@ -22,10 +22,13 @@ import {
   AI_BUSINESS_SCOPE_REFUSAL,
   assessHubBusinessScope,
   extractScheduleCandidates,
+  isAiLane,
   isAiTask,
   stripScheduleJsonBlock,
   type AiAskResult,
   type AiChatMessage,
+  type AiLane,
+  type AiProviderId,
   type AiScheduleCandidate,
   type AiTask,
   type AiThreadSummary,
@@ -35,6 +38,7 @@ import {
 export type {
   AiAskResult,
   AiChatMessage,
+  AiLane,
   AiScheduleCandidate,
   AiTask,
   AiThreadSummary,
@@ -42,27 +46,31 @@ export type {
 } from "@/lib/hub/ai-shared";
 export {
   AI_BUSINESS_SCOPE_REFUSAL,
+  AI_LANE_LABEL,
+  AI_LANES,
   AI_TASK_LABEL,
   AI_TASKS,
   assessHubBusinessScope,
   extractScheduleCandidates,
+  isAiLane,
   isAiTask,
   stripScheduleJsonBlock,
 } from "@/lib/hub/ai-shared";
 
-const SYSTEM_BASE = `당신은 (주)에니플랜(anyplan.me) 멤버 허브 전용 한국어 AI 비서입니다.
+const SYSTEM_BASE = `당신은 (주)에니플랜(anyplan.me) 멤버 허브 전용 한국어 AI 에이전트입니다.
 범위(엄수):
 - anyplan.me 멤버 허브와 (주)에니플랜 회사 업무에만 답합니다.
 - 허용: 공지·일정·문서·프로젝트·회의실·시뮬·메시지·역할·파트너 공유·현장·행사·영상·미디어·음향·조명·LED 렌탈·설치 등.
 - 거부: 일반 잡담, 개인 상담, 숙제·창작 대행, 날씨·연애·게임·무관한 잡지식, 허브와 무관한 코딩/번역 요청.
 - 범위 밖이면 한두 문장으로 정중히 거절하고, 허브·회사 업무로 다시 물어 달라고만 안내하세요. 범위 밖 내용은 답하지 마세요.
 규칙:
-- 허브 자료에 없는 사실·일정·인원을 지어내지 마세요.
+- 허브 자료에 없는 사실·일정·인원을 지어내지 마세요. 부족하면 도구로 조회하세요.
 - 짧고 명확한 한국어로 답하세요.
 - 공지 초안은 제목/본문/권장 공개대상을 구분하세요.
 - 일정 제안은 YYYY-MM-DD 형식과 장소·참석 힌트를 포함하세요.
 - 파트너 역할에는 사내 전용 정보를 새로 만들어 내지 마세요.
-- 비밀키·비밀번호·개인 연락처를 요청하거나 출력하지 마세요.`;
+- 비밀키·비밀번호·개인 연락처를 요청하거나 출력하지 마세요.
+- API 없는 외부 웹·앱은 호출하지 마세요. 허브 도구와 설정된 AI API만 사용합니다.`;
 
 function taskInstruction(task: AiTask): string {
   switch (task) {
@@ -171,13 +179,24 @@ export function getAiAssistantStatus(): {
 } {
   const providers = listAiProviders();
   const configured = isAnyAiProviderConfigured();
-  return {
-    configured,
-    providers,
-    hint: configured
-      ? "등록된 AI 키로 업무별 모델을 고릅니다. 대화는 이력에 저장됩니다."
-      : `AI 키가 없습니다. Vercel에 ${AI_SECRET_NAMES.join(" / ")} 중 하나 이상을 등록하세요. (값 채팅 금지)`,
-  };
+  const internalOk = providers.some((p) => p.id === "qwen" && p.configured);
+  const externalOk = providers.some(
+    (p) => p.lane === "external" && p.configured,
+  );
+  let hint: string;
+  if (!configured) {
+    hint = `AI가 없습니다. 외부: API 키(${AI_SECRET_NAMES.slice(0, 3).join(" / ")}) · 내부: HUB_LOCAL_AI_MODEL=qwen… (값 채팅 금지)`;
+  } else if (internalOk && externalOk) {
+    hint =
+      "내부(Qwen)·외부(클라우드 API)를 고르거나 자동(업무 기본)을 쓸 수 있습니다. 에이전트가 허브 도구로 다단계 조회합니다.";
+  } else if (internalOk) {
+    hint =
+      "내부 Qwen만 설정됨. 외부 API 키를 추가하면 클라우드 모델도 고를 수 있습니다.";
+  } else {
+    hint =
+      "외부 클라우드 API만 설정됨. 맥미니 Ollama에 Qwen을 pull하고 HUB_LOCAL_AI_MODEL을 넣으면 내부 에이전트를 쓸 수 있습니다.";
+  }
+  return { configured, providers, hint };
 }
 
 export async function listAiThreads(limit = 20): Promise<{
@@ -372,11 +391,28 @@ export async function deleteAiThread(
   }
 }
 
-/** 멤버 세션으로 AI 비서에 질문합니다. threadId가 있으면 이력을 이어 갑니다. */
+function parsePreferredProvider(
+  raw: string | null | undefined,
+): AiProviderId | null {
+  const v = (raw ?? "").trim();
+  if (
+    v === "qwen" ||
+    v === "anthropic" ||
+    v === "openai" ||
+    v === "google"
+  ) {
+    return v;
+  }
+  return null;
+}
+
+/** 멤버 세션으로 AI 에이전트에 질문합니다. threadId가 있으면 이력을 이어 갑니다. */
 export async function askHubAssistant(input: {
   task: AiTask;
   message: string;
   threadId?: string | null;
+  lane?: AiLane | string | null;
+  preferredProvider?: AiProviderId | string | null;
 }): Promise<AiAskResult> {
   const message = input.message.trim();
   if (!message) {
@@ -388,6 +424,14 @@ export async function askHubAssistant(input: {
   if (!isAiTask(input.task)) {
     return { ok: false, error: "올바른 작업 종류를 선택해 주세요." };
   }
+
+  const laneRaw = String(input.lane ?? "auto").trim();
+  const lane: AiLane = isAiLane(laneRaw) ? laneRaw : "auto";
+  const preferredProvider = parsePreferredProvider(
+    input.preferredProvider == null
+      ? null
+      : String(input.preferredProvider),
+  );
 
   const scope = assessHubBusinessScope(input.task, message);
   if (!scope.ok) {
@@ -471,17 +515,13 @@ export async function askHubAssistant(input: {
     });
 
     const context = await buildHubAiContext(session.role ?? "staff");
-    const result = await completeWithBestProvider(input.task, [
-      {
-        role: "system",
-        content: `${SYSTEM_BASE}\n\n${taskInstruction(input.task)}\n\n[허브 컨텍스트]\n${context}`,
-      },
-      ...history.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-      { role: "user" as const, content: message },
-    ]);
+    const result = await runHubAgent({
+      task: input.task,
+      system: `${SYSTEM_BASE}\n\n${taskInstruction(input.task)}\n\n[허브 컨텍스트]\n${context}`,
+      history,
+      userMessage: message,
+      options: { lane, preferredProvider },
+    });
 
     await supabase.from("hub_ai_messages").insert({
       thread_id: threadId,
@@ -536,6 +576,8 @@ export async function askHubAssistant(input: {
       threadId,
       scheduleCandidates:
         scheduleCandidates.length > 0 ? scheduleCandidates : undefined,
+      toolSteps: result.toolSteps,
+      lane,
     };
   } catch (err) {
     unstable_rethrow(err);
@@ -553,7 +595,7 @@ export async function askHubAssistant(input: {
       error,
       threadId,
     });
-    return { ok: false, error, threadId: threadId ?? undefined };
+    return { ok: false, error, threadId: threadId ?? undefined, lane };
   }
 }
 

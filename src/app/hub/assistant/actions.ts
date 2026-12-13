@@ -8,12 +8,27 @@ import {
   registerAiScheduleItem,
 } from "@/lib/hub/ai-assistant";
 import {
+  isAiLane,
   isAiTask,
   type AiAskResult,
+  type AiProviderId,
   type AiScheduleCandidate,
 } from "@/lib/hub/ai-shared";
 
 export type AssistantFormState = AiAskResult;
+
+function parsePreferred(raw: string): AiProviderId | null {
+  const v = raw.trim();
+  if (
+    v === "qwen" ||
+    v === "anthropic" ||
+    v === "openai" ||
+    v === "google"
+  ) {
+    return v;
+  }
+  return null;
+}
 
 export async function askHubAssistantAction(
   _prev: AssistantFormState,
@@ -22,6 +37,8 @@ export async function askHubAssistantAction(
   const taskRaw = String(formData.get("task") ?? "chat").trim();
   const message = String(formData.get("message") ?? "");
   const threadId = String(formData.get("threadId") ?? "").trim() || null;
+  const laneRaw = String(formData.get("lane") ?? "auto").trim();
+  const preferredRaw = String(formData.get("preferredProvider") ?? "").trim();
 
   if (!isAiTask(taskRaw)) {
     return { ok: false, error: "올바른 작업 종류를 선택해 주세요." };
@@ -31,6 +48,8 @@ export async function askHubAssistantAction(
     task: taskRaw,
     message,
     threadId,
+    lane: isAiLane(laneRaw) ? laneRaw : "auto",
+    preferredProvider: parsePreferred(preferredRaw),
   });
   if (result.ok && result.threadId) {
     revalidatePath("/hub/assistant");

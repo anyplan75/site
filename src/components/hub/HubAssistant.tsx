@@ -4,11 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import {
+  AI_LANE_LABEL,
+  AI_LANES,
   AI_TASK_LABEL,
   AI_TASKS,
   stripScheduleJsonBlock,
   type AiChatMessage,
+  type AiLane,
   type AiProviderAvailability,
+  type AiProviderId,
   type AiScheduleCandidate,
   type AiTask,
   type AiThreadSummary,
@@ -244,6 +248,10 @@ export function HubAssistant({
 }: HubAssistantProps) {
   const router = useRouter();
   const [task, setTask] = useState<AiTask>(activeTask);
+  const [lane, setLane] = useState<AiLane>("auto");
+  const [preferredProvider, setPreferredProvider] = useState<"" | AiProviderId>(
+    "",
+  );
   const [message, setMessage] = useState("");
   const [threadId, setThreadId] = useState<string | null>(activeThreadId);
   const [syncedThreadId, setSyncedThreadId] = useState(activeThreadId);
@@ -252,6 +260,11 @@ export function HubAssistant({
     AssistantFormState,
     FormData
   >(askHubAssistantAction, { ok: false });
+
+  const internalReady = providers.some((p) => p.id === "qwen" && p.configured);
+  const externalProviders = providers.filter(
+    (p) => p.lane === "external" && p.configured,
+  );
 
   // props가 바뀌면 effect 없이 맞춤 (HubMessageThread와 동일 패턴)
   if (activeThreadId !== syncedThreadId) {
@@ -326,12 +339,11 @@ export function HubAssistant({
       <div className="space-y-8">
         <header className="space-y-2">
           <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
-            AI 비서
+            AI 에이전트
           </h1>
           <p className="max-w-xl text-base text-fg-muted">
-            anyplan.me 멤버 허브·(주)에니플랜 업무만 도와 줍니다. 공지·일정·문서·프로젝트·현장
-            등에 쓰세요. 일반 잡담·무관 주제는 거절합니다. 대화는 이력에 남고, 일정
-            제안은 바로 등록할 수 있습니다.
+            anyplan.me 멤버 허브·(주)에니플랜 업무만 도와 줍니다. 필요하면 공지·일정·문서·프로젝트를
+            도구로 더 찾아 답합니다. 일반 잡담·무관 주제는 거절합니다.
           </p>
           <p className="text-xs text-fg-muted">
             {statusHint}
@@ -387,6 +399,9 @@ export function HubAssistant({
                   AI
                   {state.provider ? ` · ${state.provider}` : ""}
                   {state.model ? ` / ${state.model}` : ""}
+                  {state.toolSteps != null && state.toolSteps > 0
+                    ? ` · 도구 ${state.toolSteps}회`
+                    : ""}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-fg">
                   {stripScheduleJsonBlock(state.reply)}
@@ -426,24 +441,90 @@ export function HubAssistant({
           {threadId ? (
             <input type="hidden" name="threadId" value={threadId} />
           ) : null}
-          <div className="space-y-2">
-            <label htmlFor="ai-task" className="block text-sm text-fg">
-              작업
-            </label>
-            <select
-              id="ai-task"
-              name="task"
-              value={task}
-              onChange={(e) => setTask(e.target.value as AiTask)}
-              className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
-            >
-              {AI_TASKS.map((t) => (
-                <option key={t} value={t}>
-                  {AI_TASK_LABEL[t]}
-                </option>
-              ))}
-            </select>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="ai-task" className="block text-sm text-fg">
+                작업
+              </label>
+              <select
+                id="ai-task"
+                name="task"
+                value={task}
+                onChange={(e) => setTask(e.target.value as AiTask)}
+                className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+              >
+                {AI_TASKS.map((t) => (
+                  <option key={t} value={t}>
+                    {AI_TASK_LABEL[t]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="ai-lane" className="block text-sm text-fg">
+                에이전트
+              </label>
+              <select
+                id="ai-lane"
+                name="lane"
+                value={lane}
+                onChange={(e) => {
+                  const next = e.target.value as AiLane;
+                  setLane(next);
+                  if (next === "internal") setPreferredProvider("qwen");
+                  if (next === "external" && preferredProvider === "qwen") {
+                    setPreferredProvider("");
+                  }
+                }}
+                className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+              >
+                {AI_LANES.map((l) => (
+                  <option
+                    key={l}
+                    value={l}
+                    disabled={
+                      (l === "internal" && !internalReady) ||
+                      (l === "external" && externalProviders.length === 0)
+                    }
+                  >
+                    {AI_LANE_LABEL[l]}
+                    {l === "internal" && !internalReady ? " (미설정)" : ""}
+                    {l === "external" && externalProviders.length === 0
+                      ? " (미설정)"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
+          {lane !== "internal" ? (
+            <div className="space-y-2">
+              <label htmlFor="ai-provider" className="block text-sm text-fg">
+                외부 모델 선호 (선택)
+              </label>
+              <select
+                id="ai-provider"
+                name="preferredProvider"
+                value={preferredProvider}
+                onChange={(e) =>
+                  setPreferredProvider(
+                    e.target.value as "" | AiProviderId,
+                  )
+                }
+                className="w-full rounded-md border border-line bg-bg-elevated px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+              >
+                <option value="">업무 기본 순서</option>
+                {externalProviders.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <input type="hidden" name="preferredProvider" value="qwen" />
+          )}
 
           <div className="space-y-2">
             <label htmlFor="ai-message" className="block text-sm text-fg">

@@ -1,15 +1,22 @@
 /**
  * AI 제공자 호출 (fetch만 사용 — 추가 SDK 없음).
- * 업무별로 우선 제공자를 고르고, 없으면 등록된 다른 키로 넘어갑니다.
+ * 내부: Qwen(Ollama OpenAI 호환)만.
+ * 외부: API 키 있는 Anthropic / OpenAI / Gemini만.
  */
 
 import {
   getAnthropicApiKey,
   getGoogleGenerativeAiApiKey,
+  getLocalQwenConfig,
   getOpenAiApiKey,
+  isLocalQwenConfigured,
   type AiProviderId,
 } from "@/lib/hub/ai-env";
-import type { AiTask } from "@/lib/hub/ai-shared";
+import {
+  isQwenModelName,
+  type AiLane,
+  type AiTask,
+} from "@/lib/hub/ai-shared";
 
 export type { AiTask } from "@/lib/hub/ai-shared";
 
@@ -21,17 +28,28 @@ export type AiCompletionResult = {
   outputTokens: number | null;
 };
 
-type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type ChatMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
 
-/** 업무별 우선순위 (preferences: 단일 고정 아님) */
-const TASK_PROVIDER_ORDER: Record<AiTask, AiProviderId[]> = {
+/** 업무별 외부 우선순위 (preferences: 단일 고정 아님). 내부는 lane으로만. */
+const TASK_EXTERNAL_ORDER: Record<AiTask, AiProviderId[]> = {
   draft_notice: ["anthropic", "openai", "google"],
   schedule: ["openai", "anthropic", "google"],
   summary: ["google", "openai", "anthropic"],
   chat: ["anthropic", "openai", "google"],
 };
 
-const MODELS: Record<AiProviderId, string> = {
+/** auto 레인: 업무별로 외부 우선, Qwen은 뒤에(로컬 가용 시) */
+const TASK_AUTO_ORDER: Record<AiTask, AiProviderId[]> = {
+  draft_notice: ["anthropic", "openai", "google", "qwen"],
+  schedule: ["openai", "anthropic", "google", "qwen"],
+  summary: ["google", "openai", "anthropic", "qwen"],
+  chat: ["anthropic", "openai", "google", "qwen"],
+};
+
+const EXTERNAL_MODELS: Record<"anthropic" | "openai" | "google", string> = {
   anthropic: "claude-sonnet-4-5",
   openai: "gpt-4o-mini",
   google: "gemini-2.0-flash",
@@ -39,6 +57,8 @@ const MODELS: Record<AiProviderId, string> = {
 
 function providerConfigured(id: AiProviderId): boolean {
   switch (id) {
+    case "qwen":
+      return isLocalQwenConfigured();
     case "anthropic":
       return Boolean(getAnthropicApiKey());
     case "openai":
@@ -48,15 +68,41 @@ function providerConfigured(id: AiProviderId): boolean {
   }
 }
 
-export function resolveProviderOrder(task: AiTask): AiProviderId[] {
-  return TASK_PROVIDER_ORDER[task].filter(providerConfigured);
+export function resolveProviderOrder(
+  task: AiTask,
+  lane: AiLane = "auto",
+  preferred?: AiProviderId | null,
+): AiProviderId[] {
+  let base: AiProviderId[];
+  switch (lane) {
+    case "internal":
+      base = ["qwen"];
+      break;
+    case "external":
+      base = [...TASK_EXTERNAL_ORDER[task]];
+      break;
+    default:
+      base = [...TASK_AUTO_ORDER[task]];
+  }
+
+  if (preferred && providerConfigured(preferred)) {
+    if (lane === "internal" && preferred !== "qwen") {
+      // 내부 레인에서는 클라우드 선호 무시
+    } else if (lane === "external" && preferred === "qwen") {
+      // 외부 레인에서는 Qwen 무시
+    } else {
+      base = [preferred, ...base.filter((id) => id !== preferred)];
+    }
+  }
+
+  return base.filter(providerConfigured);
 }
 
 async function callAnthropic(
   messages: ChatMessage[],
 ): Promise<AiCompletionResult> {
   const key = getAnthropicApiKey()!;
-  const model = MODELS.anthropic;
+  const model = EXTERNAL_MODELS.anthropic;
   const system = messages
     .filter((m) => m.role === "system")
     .map((m) => m.content)
@@ -112,7 +158,7 @@ async function callAnthropic(
 
 async function callOpenAi(messages: ChatMessage[]): Promise<AiCompletionResult> {
   const key = getOpenAiApiKey()!;
-  const model = MODELS.openai;
+  const model = EXTERNAL_MODELS.openai;
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -151,7 +197,7 @@ async function callOpenAi(messages: ChatMessage[]): Promise<AiCompletionResult> 
 
 async function callGoogle(messages: ChatMessage[]): Promise<AiCompletionResult> {
   const key = getGoogleGenerativeAiApiKey()!;
-  const model = MODELS.google;
+  const model = EXTERNAL_MODELS.google;
   const system = messages
     .filter((m) => m.role === "system")
     .map((m) => m.content)
@@ -204,11 +250,67 @@ async function callGoogle(messages: ChatMessage[]): Promise<AiCompletionResult> 
   };
 }
 
+/** 내부 Qwen — Ollama 등 OpenAI 호환. 모델명 qwen* 만. */
+async function callQwen(messages: ChatMessage[]): Promise<AiCompletionResult> {
+  const cfg = getLocalQwenConfig();
+  if (!cfg) {
+    throw new Error(
+      "내부 Qwen이 설정되지 않았습니다. .env.local에 HUB_LOCAL_AI_MODEL=qwen… 과(선택) HUB_LOCAL_AI_BASE_URL을 넣으세요.",
+    );
+  }
+  if (!isQwenModelName(cfg.model)) {
+    throw new Error("내부 에이전트는 Qwen 모델만 사용합니다.");
+  }
+
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
+  if (cfg.apiKey) {
+    headers.authorization = `Bearer ${cfg.apiKey}`;
+  }
+
+  const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model: cfg.model,
+      temperature: 0.4,
+      messages,
+    }),
+  });
+
+  const raw = (await res.json()) as {
+    choices?: { message?: { content?: string } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+    error?: { message?: string };
+  };
+
+  if (!res.ok) {
+    throw new Error(
+      raw.error?.message ||
+        `로컬 Qwen HTTP ${res.status} — Ollama가 켜져 있고 모델(${cfg.model})이 pull 됐는지 확인하세요.`,
+    );
+  }
+
+  const text = raw.choices?.[0]?.message?.content?.trim() ?? "";
+  if (!text) throw new Error("로컬 Qwen 응답이 비어 있습니다.");
+
+  return {
+    text,
+    provider: "qwen",
+    model: cfg.model,
+    inputTokens: raw.usage?.prompt_tokens ?? null,
+    outputTokens: raw.usage?.completion_tokens ?? null,
+  };
+}
+
 async function callProvider(
   id: AiProviderId,
   messages: ChatMessage[],
 ): Promise<AiCompletionResult> {
   switch (id) {
+    case "qwen":
+      return callQwen(messages);
     case "anthropic":
       return callAnthropic(messages);
     case "openai":
@@ -218,15 +320,32 @@ async function callProvider(
   }
 }
 
-/** 업무별 우선 제공자로 호출. 실패 시 다음 제공자 시도. */
+export type CompleteOptions = {
+  lane?: AiLane;
+  preferredProvider?: AiProviderId | null;
+};
+
+/** 레인·업무별 제공자로 호출. 실패 시 같은 레인 내 다음 제공자. */
 export async function completeWithBestProvider(
   task: AiTask,
   messages: ChatMessage[],
+  options: CompleteOptions = {},
 ): Promise<AiCompletionResult> {
-  const order = resolveProviderOrder(task);
+  const lane = options.lane ?? "auto";
+  const order = resolveProviderOrder(task, lane, options.preferredProvider);
   if (order.length === 0) {
+    if (lane === "internal") {
+      throw new Error(
+        "내부 Qwen이 없습니다. Ollama에 qwen 모델을 pull한 뒤 .env.local에 HUB_LOCAL_AI_MODEL=qwen… 를 설정하세요. (Gemma 등 다른 로컬 모델은 쓰지 않습니다.)",
+      );
+    }
+    if (lane === "external") {
+      throw new Error(
+        "외부 클라우드 API 키가 없습니다. ANTHROPIC_API_KEY / OPENAI_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY 중 하나를 등록하세요.",
+      );
+    }
     throw new Error(
-      "AI API 키가 없습니다. Vercel Environment Variables에 ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY 중 하나 이상을 등록해 주세요.",
+      "AI가 설정되지 않았습니다. 외부 API 키 또는 내부 HUB_LOCAL_AI_MODEL(qwen…)을 등록하세요.",
     );
   }
 
