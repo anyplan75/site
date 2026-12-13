@@ -1,5 +1,5 @@
 /**
- * AI 비서 타입·라벨 (서버/클라 공용).
+ * AI 비서·에이전트 타입·라벨 (서버/클라 공용).
  * next/headers·Supabase 서버 클라이언트를 여기서 import 하지 마세요.
  */
 
@@ -21,6 +21,20 @@ export const AI_TASK_LABEL: Record<AiTask, string> = {
 
 export function isAiTask(value: string): value is AiTask {
   return (AI_TASKS as readonly string[]).includes(value);
+}
+
+/** 내부(Qwen) / 외부(클라우드 API) / 자동(업무 정책) */
+export const AI_LANES = ["auto", "internal", "external"] as const;
+export type AiLane = (typeof AI_LANES)[number];
+
+export const AI_LANE_LABEL: Record<AiLane, string> = {
+  auto: "자동(업무 기본)",
+  internal: "내부 · Qwen",
+  external: "외부 · 클라우드 API",
+};
+
+export function isAiLane(value: string): value is AiLane {
+  return (AI_LANES as readonly string[]).includes(value);
 }
 
 /** anyplan.me 허브·회사 업무 밖 요청 거절 안내 */
@@ -118,15 +132,33 @@ export type AiAskResult = {
   noticeDraftHref?: string;
   threadId?: string;
   scheduleCandidates?: AiScheduleCandidate[];
+  /** 에이전트가 도구를 몇 번 썼는지(표시용) */
+  toolSteps?: number;
+  lane?: AiLane;
 };
 
-export type AiProviderId = "anthropic" | "openai" | "google";
+/** 내부 Qwen + 외부 클라우드 API만. API 없는 외부 툴은 없음. */
+export type AiProviderId = "qwen" | "anthropic" | "openai" | "google";
+
+export const AI_EXTERNAL_PROVIDERS: AiProviderId[] = [
+  "anthropic",
+  "openai",
+  "google",
+];
 
 export type AiProviderAvailability = {
   id: AiProviderId;
   label: string;
   configured: boolean;
+  /** internal = 맥미니 Qwen, external = 클라우드 API */
+  lane: "internal" | "external";
 };
+
+/** 모델명이 Qwen인지 (내부 전용 가드) */
+export function isQwenModelName(model: string): boolean {
+  const m = model.trim().toLowerCase();
+  return m.startsWith("qwen");
+}
 
 /** AI 일정 제안 JSON 블록 파서 */
 export function extractScheduleCandidates(
@@ -166,10 +198,11 @@ export function extractScheduleCandidates(
   }
 }
 
-/** UI 표시용 — JSON 블록 제거한 본문 */
+/** UI 표시용 — JSON·도구 블록 제거한 본문 */
 export function stripScheduleJsonBlock(reply: string): string {
   return reply
     .replace(/===SCHEDULE_JSON===[\s\S]*?===END===/g, "")
+    .replace(/===TOOL_CALL===[\s\S]*?===END===/g, "")
     .replace(/```json[\s\S]*?```/gi, "")
     .trim();
 }
