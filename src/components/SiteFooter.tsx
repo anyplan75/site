@@ -13,8 +13,8 @@ const FOOTER_ICONS = [
   {
     src: "/brand/footer-icon-2-dot.png",
     alt: "",
-    width: 96,
-    height: 100,
+    width: 92,
+    height: 96,
     className: "h-[7px] w-auto",
   },
   {
