@@ -122,6 +122,26 @@ body {
   }
 }
 
+/*
+ * 문서함 로고 미리보기 칸
+ * - 투명 PNG: 체커가 비쳐 「투명」으로 보임
+ * - 불투명 배경(검정 등) PNG: 이미지가 칸을 덮어 원본 배경 그대로 보임
+ */
+.hub-logo-preview-surface {
+  background-color: #3f4654;
+  background-image:
+    linear-gradient(45deg, #525a6a 25%, transparent 25%),
+    linear-gradient(-45deg, #525a6a 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #525a6a 75%),
+    linear-gradient(-45deg, transparent 75%, #525a6a 75%);
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    0 6px,
+    6px -6px,
+    -6px 0;
+}
+
 /* 견적서 PDF·인쇄 */
 @media print {
   body {

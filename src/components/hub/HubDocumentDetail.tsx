@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { useHubRole } from "@/components/hub/HubRoleContext";
 import { useHubAppMode } from "@/components/hub/useHubAppMode";
+import { HubLogoPreview } from "@/components/hub/HubLogoPreview";
 import {
   brandLogoEpsFileName,
   brandLogoEpsPath,
@@ -138,14 +139,11 @@ export function HubDocumentDetail({
       ) : null}
 
       {previewSrc ? (
-        <div className="overflow-hidden rounded-md border border-line bg-white p-6">
-          {/* eslint-disable-next-line @next/next/no-img-element -- 공개 정적 PNG 미리보기 */}
-          <img
-            src={previewSrc}
-            alt={`${doc.title} 미리보기`}
-            className="mx-auto h-auto max-h-48 w-auto max-w-full object-contain"
-          />
-        </div>
+        <HubLogoPreview
+          src={previewSrc}
+          alt={`${doc.title} 미리보기`}
+          variant="detail"
+        />
       ) : null}
 
       {hasFile ? (

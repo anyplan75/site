@@ -7,6 +7,7 @@ import {
   matchesHubSearch,
 } from "@/components/hub/HubListSearch";
 import { useHubRole } from "@/components/hub/HubRoleContext";
+import { HubLogoPreview } from "@/components/hub/HubLogoPreview";
 import {
   brandLogoPngPath,
   resolveBrandLogoSlug,
@@ -233,14 +234,7 @@ export function HubDocs({
                 >
                   <div className="flex min-w-0 items-start gap-4">
                     {thumbSrc ? (
-                      <span className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-white p-1.5">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- 목록 썸네일 */}
-                        <img
-                          src={thumbSrc}
-                          alt=""
-                          className="max-h-full max-w-full object-contain"
-                        />
-                      </span>
+                      <HubLogoPreview src={thumbSrc} alt="" variant="thumb" />
                     ) : null}
                     <div className="min-w-0">
                       <p className="text-xs text-fg-muted">
