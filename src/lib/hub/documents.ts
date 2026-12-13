@@ -5,6 +5,7 @@ import {
 } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { checkCanEditHubDocument } from "@/lib/hub/document-permissions";
 import { requireHubTabEdit } from "@/lib/hub/require-tab";
 import {
   createHubDocSignedUrl,
@@ -419,9 +420,12 @@ export async function updateHubDocument(
   if (!session.signedIn) {
     return { ok: false, error: "로그인이 필요합니다." };
   }
-  const editGate = await requireHubTabEdit("docs");
-  if (!editGate.ok) {
-    return { ok: false, error: editGate.error };
+  const docEdit = await checkCanEditHubDocument(id);
+  if (!docEdit.canEdit) {
+    return {
+      ok: false,
+      error: docEdit.error ?? "이 문서를 수정할 권한이 없습니다.",
+    };
   }
 
   let uploadedPath = "";
@@ -561,9 +565,12 @@ export async function deleteHubDocument(
   if (!session.signedIn) {
     return { ok: false, error: "로그인이 필요합니다." };
   }
-  const editGate = await requireHubTabEdit("docs");
-  if (!editGate.ok) {
-    return { ok: false, error: editGate.error };
+  const docEdit = await checkCanEditHubDocument(id);
+  if (!docEdit.canEdit) {
+    return {
+      ok: false,
+      error: docEdit.error ?? "이 문서를 삭제할 권한이 없습니다.",
+    };
   }
 
   try {
