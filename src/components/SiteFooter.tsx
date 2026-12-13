@@ -22,7 +22,7 @@ const FOOTER_ICONS = [
     alt: "LIVE ON",
     width: 765,
     height: 240,
-    className: "h-[15.4px] w-auto",
+    className: "h-[16.94px] w-auto",
   },
 ] as const;
 
