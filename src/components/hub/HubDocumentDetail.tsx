@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { useHubRole } from "@/components/hub/HubRoleContext";
+import {
+  useHubRole,
+  useHubTabAccess,
+} from "@/components/hub/HubRoleContext";
 import { useHubAppMode } from "@/components/hub/useHubAppMode";
 import { HubLogoPreview } from "@/components/hub/HubLogoPreview";
 import {
@@ -41,6 +44,9 @@ export function HubDocumentDetail({
   mode,
 }: HubDocumentDetailProps) {
   const { role } = useHubRole();
+  const docsAccess = useHubTabAccess("docs");
+  const canEditDocs =
+    docsAccess.canEdit || (mode === "mock" && canManageContent(role));
   const isApp = useHubAppMode();
   const [state, formAction, pending] = useActionState<
     DocumentFormState,
@@ -102,7 +108,7 @@ export function HubDocumentDetail({
         <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
           {doc.title}
         </h1>
-        {canManageContent(role) && mode === "authenticated" ? (
+        {canEditDocs && mode === "authenticated" ? (
           <div className="flex flex-wrap items-center gap-4">
             <Link
               href={`/hub/docs/${doc.id}/edit`}

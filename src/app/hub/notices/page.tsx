@@ -2,11 +2,13 @@ import { HubNotices } from "@/components/hub/HubNotices";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { listMockNotices } from "@/lib/hub/notice-shared";
 import { listHubNotices } from "@/lib/hub/notices";
+import { requireHubTabView } from "@/lib/hub/require-tab";
 
 export default async function HubNoticesPage() {
   const session = await getHubAuthSession();
 
   if (session.authConfigured && session.signedIn) {
+    await requireHubTabView("notices");
     const { notices, error } = await listHubNotices();
     return (
       <HubNotices

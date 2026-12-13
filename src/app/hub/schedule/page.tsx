@@ -6,6 +6,7 @@ import {
 } from "@/lib/hub/data";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { listHubProjects, listAssignableMembers } from "@/lib/hub/projects";
+import { requireHubTabView } from "@/lib/hub/require-tab";
 import { listShareItems } from "@/lib/hub/visibility";
 import { canEditProject } from "@/lib/hub/roles";
 
@@ -44,9 +45,11 @@ export default async function HubSchedulePage() {
   const session = await getHubAuthSession();
 
   if (session.authConfigured && session.signedIn) {
+    const { canEdit: canEditSchedule } = await requireHubTabView("schedule");
     const { items, error } = await listShareItems();
     const canEdit =
-      session.role != null && canEditProject(session.role);
+      canEditSchedule ||
+      (session.role != null && canEditProject(session.role));
 
     const [membersResult, projectsResult] = canEdit
       ? await Promise.all([listAssignableMembers(), listHubProjects()])

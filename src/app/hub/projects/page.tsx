@@ -1,12 +1,14 @@
 import { HubProjects } from "@/components/hub/HubProjects";
 import { HUB_MOCK_PROJECTS } from "@/lib/hub/data";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { requireHubTabView } from "@/lib/hub/require-tab";
 import { listHubProjects } from "@/lib/hub/projects";
 
 export default async function HubProjectsPage() {
   const session = await getHubAuthSession();
 
   if (session.authConfigured && session.signedIn) {
+    await requireHubTabView("projects");
     const { projects, error } = await listHubProjects();
     return (
       <HubProjects

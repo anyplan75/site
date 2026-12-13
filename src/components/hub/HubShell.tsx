@@ -19,6 +19,11 @@ import {
   type HubRoleSource,
   type HubSection,
 } from "@/lib/hub/roles";
+import {
+  buildDefaultTabPermissionMap,
+  viewableSectionsFromMap,
+  type HubTabPermissionMap,
+} from "@/lib/hub/tab-permissions";
 
 const NAV: { section: HubSection; href: string; label: string }[] = [
   { section: "home", href: "/hub", label: "홈" },
@@ -30,6 +35,7 @@ const NAV: { section: HubSection; href: string; label: string }[] = [
   { section: "bidding", href: "/hub/bidding", label: "입찰" },
   { section: "onbid", href: "/hub/onbid", label: "온비드" },
   { section: "assistant", href: "/hub/assistant", label: "AI 에이전트" },
+  { section: "permissions", href: "/hub/permissions", label: "권한" },
   { section: "admin", href: "/hub/admin", label: "관리" },
 ];
 
@@ -72,9 +78,11 @@ function UnreadBadge({
 function HubChrome({
   children,
   unreadMessages = 0,
+  tabPermissions = null,
 }: {
   children: ReactNode;
   unreadMessages?: number;
+  tabPermissions?: HubTabPermissionMap | null;
 }) {
   const pathname = usePathname();
   const isApp = useHubAppMode();
@@ -87,7 +95,12 @@ function HubChrome({
     usedStaffFallback,
     roleReadError,
   } = useHubRole();
-  const allowed = new Set(HUB_ROLE_SECTIONS[role]);
+  const map = tabPermissions ?? buildDefaultTabPermissionMap(role);
+  const allowed = new Set(
+    tabPermissions
+      ? viewableSectionsFromMap(map)
+      : HUB_ROLE_SECTIONS[role],
+  );
   const navItems = NAV.filter((item) => allowed.has(item.section));
   const appTabs = APP_TAB.filter((item) => allowed.has(item.section));
   const webMobileTabs = WEB_MOBILE_TAB.filter((item) =>
@@ -462,6 +475,8 @@ type HubShellProps = {
   roleSource?: HubRoleSource;
   roleReadError?: string | null;
   unreadMessages?: number;
+  /** 서버에서 읽은 탭 권한 — 없으면 역할 기본 */
+  tabPermissions?: HubTabPermissionMap | null;
 };
 
 export function HubShell({
@@ -474,6 +489,7 @@ export function HubShell({
   roleSource = "none",
   roleReadError = null,
   unreadMessages = 0,
+  tabPermissions = null,
 }: HubShellProps) {
   return (
     <HubRoleProvider
@@ -484,8 +500,14 @@ export function HubShell({
       authConfigured={authConfigured}
       roleSource={roleSource}
       roleReadError={roleReadError}
+      tabPermissions={tabPermissions}
     >
-      <HubChrome unreadMessages={unreadMessages}>{children}</HubChrome>
+      <HubChrome
+        unreadMessages={unreadMessages}
+        tabPermissions={tabPermissions}
+      >
+        {children}
+      </HubChrome>
     </HubRoleProvider>
   );
 }

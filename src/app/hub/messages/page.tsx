@@ -1,6 +1,7 @@
 import { HubMessages } from "@/components/hub/HubMessages";
 import { HUB_MOCK_CHANNELS } from "@/lib/hub/data";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { requireHubTabView } from "@/lib/hub/require-tab";
 import { listMyChannels } from "@/lib/hub/messages";
 import {
   getVapidPublicKey,
@@ -11,6 +12,7 @@ export default async function HubMessagesPage() {
   const session = await getHubAuthSession();
 
   if (session.authConfigured && session.signedIn) {
+    await requireHubTabView("messages");
     const { channels, error } = await listMyChannels();
     return (
       <HubMessages

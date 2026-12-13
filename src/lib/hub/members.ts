@@ -51,10 +51,13 @@ function mapRow(row: {
 }
 
 /**
- * 관리자 세션으로 멤버 목록을 읽습니다.
- * RLS: profiles_select_admin (is_hub_admin) — SERVICE_ROLE 불필요.
+ * 멤버 목록을 읽습니다.
+ * RLS: profiles_select_admin / profiles_select_executive
+ * — 기본은 관리자, allowExecutive 시 임원도 가능(권한 UI용).
  */
-export async function listHubMembers(): Promise<{
+export async function listHubMembers(options?: {
+  allowExecutive?: boolean;
+}): Promise<{
   members: HubMember[];
   error?: string;
 }> {
@@ -63,8 +66,18 @@ export async function listHubMembers(): Promise<{
   }
 
   const session = await getHubAuthSession();
-  if (!session.signedIn || session.role !== "admin") {
-    return { members: [], error: "관리자만 멤버 목록을 볼 수 있습니다." };
+  const isAdmin = session.role === "admin";
+  const isExec = session.role === "executive";
+  if (
+    !session.signedIn ||
+    !(isAdmin || (options?.allowExecutive && isExec))
+  ) {
+    return {
+      members: [],
+      error: options?.allowExecutive
+        ? "관리자·임원만 멤버 목록을 볼 수 있습니다."
+        : "관리자만 멤버 목록을 볼 수 있습니다.",
+    };
   }
 
   try {

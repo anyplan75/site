@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { HubShell } from "@/components/hub/HubShell";
 import { countMyUnreadMessages } from "@/lib/hub/messages";
 import { getHubAuthSession } from "@/lib/hub/profile";
+import { getMyHubTabPermissions } from "@/lib/hub/tab-permissions";
 
 export const metadata: Metadata = {
   title: "멤버 허브",
@@ -29,9 +30,12 @@ async function HubShellWithAuth({ children }: { children: ReactNode }) {
   }
 
   let unreadMessages = 0;
+  let tabPermissions = null;
   if (session.signedIn) {
     const { total } = await countMyUnreadMessages();
     unreadMessages = total;
+    const { map } = await getMyHubTabPermissions(session.role);
+    tabPermissions = map;
   }
 
   return (
@@ -44,6 +48,7 @@ async function HubShellWithAuth({ children }: { children: ReactNode }) {
       roleSource={session.roleSource}
       roleReadError={session.roleReadError}
       unreadMessages={unreadMessages}
+      tabPermissions={tabPermissions}
     >
       {children}
     </HubShell>

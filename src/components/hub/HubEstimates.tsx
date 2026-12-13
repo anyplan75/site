@@ -6,7 +6,10 @@ import {
   HubListSearch,
   matchesHubSearch,
 } from "@/components/hub/HubListSearch";
-import { useHubRole } from "@/components/hub/HubRoleContext";
+import {
+  useHubRole,
+  useHubTabAccess,
+} from "@/components/hub/HubRoleContext";
 import {
   ESTIMATE_STATUS_LABEL,
   formatWon,
@@ -27,6 +30,10 @@ export function HubEstimates({
   mode,
 }: Props) {
   const { role } = useHubRole();
+  const estimatesAccess = useHubTabAccess("estimates");
+  const canEditEstimates =
+    estimatesAccess.canEdit ||
+    (mode === "mock" && canManageContent(role));
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"all" | "draft" | "published" | "competitive">(
     "all",
@@ -73,7 +80,7 @@ export function HubEstimates({
             >
               문서함 견적
             </Link>
-            {canManageContent(role) ? (
+            {canEditEstimates ? (
               mode === "authenticated" ? (
                 <Link
                   href="/hub/estimates/new"

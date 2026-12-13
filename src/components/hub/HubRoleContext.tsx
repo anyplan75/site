@@ -13,6 +13,12 @@ import {
   type HubRoleSource,
   HUB_ROLE_LABEL,
 } from "@/lib/hub/roles";
+import {
+  buildDefaultTabPermissionMap,
+  resolveTabAccess,
+  type HubTabKey,
+  type HubTabPermissionMap,
+} from "@/lib/hub/tab-permissions";
 
 const STORAGE_KEY = "anyplan-hub-role";
 
@@ -29,6 +35,8 @@ type HubRoleContextValue = {
   usedStaffFallback: boolean;
   /** 서버가 알려 준 역할 읽기 실패 원인 (비밀값 없음) */
   roleReadError: string | null;
+  /** 탭 보기/수정 (서버 로드 또는 역할 기본) */
+  tabPermissions: HubTabPermissionMap;
 };
 
 const HubRoleContext = createContext<HubRoleContextValue | null>(null);
@@ -75,6 +83,7 @@ type ProviderProps = {
   authConfigured?: boolean;
   roleSource?: HubRoleSource;
   roleReadError?: string | null;
+  tabPermissions?: HubTabPermissionMap | null;
 };
 
 export function HubRoleProvider({
@@ -86,6 +95,7 @@ export function HubRoleProvider({
   authConfigured = false,
   roleSource = "none",
   roleReadError = null,
+  tabPermissions = null,
 }: ProviderProps) {
   const mockRole = useSyncExternalStore(
     subscribe,
@@ -103,6 +113,8 @@ export function HubRoleProvider({
   const effectiveMode: HubAuthMode = useMock ? "mock" : "authenticated";
   const usedStaffFallback =
     signedIn && (roleSource === "fallback-staff" || authRole == null);
+  const resolvedTabs =
+    tabPermissions ?? buildDefaultTabPermissionMap(role);
 
   const setRole = useCallback(
     (next: HubRole) => {
@@ -127,6 +139,7 @@ export function HubRoleProvider({
         displayName,
         usedStaffFallback,
         roleReadError,
+        tabPermissions: resolvedTabs,
       }}
     >
       {children}
@@ -140,6 +153,12 @@ export function useHubRole() {
     throw new Error("useHubRole는 HubRoleProvider 안에서만 쓸 수 있습니다.");
   }
   return ctx;
+}
+
+/** 탭 보기·수정 (덮어쓰기 반영) */
+export function useHubTabAccess(tab: HubTabKey) {
+  const { tabPermissions } = useHubRole();
+  return resolveTabAccess(tabPermissions, tab);
 }
 
 export { HUB_ROLE_LABEL, HUB_ROLES };
