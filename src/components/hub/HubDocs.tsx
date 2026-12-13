@@ -90,24 +90,32 @@ export function HubDocs({
               문서
             </h1>
             <p className="max-w-xl text-base text-fg-muted">
-              서식·증명·회사양식과 가이드를 분류별로 모아 둡니다. 웹 링크·Drive
-              주소뿐 아니라 Storage로 실파일도 올릴 수 있습니다.
+              서식·증명·회사양식·견적과 가이드를 분류별로 모아 둡니다. 웹
+              링크·Drive 주소뿐 아니라 Storage로 실파일도 올릴 수 있습니다.
             </p>
           </div>
-          {canManageContent(role) ? (
-            mode === "authenticated" ? (
-              <Link
-                href={newHref}
-                className="rounded-md border border-accent px-3 py-1.5 text-sm text-accent transition-opacity hover:opacity-80"
-              >
-                문서 등록
-              </Link>
-            ) : (
-              <p className="text-sm text-fg-muted">
-                mock — Auth 연결 후 등록이 열립니다.
-              </p>
-            )
-          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/hub/estimates"
+              className="rounded-md border border-line px-3 py-1.5 text-sm text-fg-muted transition-opacity hover:opacity-80"
+            >
+              견적서 작성
+            </Link>
+            {canManageContent(role) ? (
+              mode === "authenticated" ? (
+                <Link
+                  href={newHref}
+                  className="rounded-md border border-accent px-3 py-1.5 text-sm text-accent transition-opacity hover:opacity-80"
+                >
+                  문서 등록
+                </Link>
+              ) : (
+                <p className="text-sm text-fg-muted">
+                  mock — Auth 연결 후 등록이 열립니다.
+                </p>
+              )
+            ) : null}
+          </div>
         </div>
         {role === "partner" ? (
           <p className="text-sm text-fg-muted">

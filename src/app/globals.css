@@ -121,3 +121,15 @@ body {
     animation: none !important;
   }
 }
+
+/* 견적서 PDF·인쇄 */
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+}
