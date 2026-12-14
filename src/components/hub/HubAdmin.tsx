@@ -419,7 +419,7 @@ function HubAdminPanel({
         ) : (
           <p className="max-w-xl text-sm leading-relaxed text-fg-muted">
             역할 변경은 관리자 로그인·RLS로 동작합니다. 초대(Auth Admin)만
-            SUPABASE_SERVICE_ROLE_KEY(서버 env)가 필요합니다.
+            Supabase Secret 키(sb_secret_…, 서버 env)가 필요합니다.
           </p>
         )}
       </header>
