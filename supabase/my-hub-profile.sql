@@ -10,7 +10,9 @@
 --   GRANT SELECT(/UPDATE) ON profiles + my_hub_profile 을 VOLATILE 로 재정의
 
 grant usage on schema public to authenticated;
-grant select, update on table public.profiles to authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update on table public.profiles to service_role;
 
 create or replace function public.my_hub_profile()
 returns jsonb

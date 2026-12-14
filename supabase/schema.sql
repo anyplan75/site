@@ -24,9 +24,13 @@ comment on column public.profiles.role is 'admin=관리자, executive=임원, st
 
 alter table public.profiles enable row level security;
 
--- 테이블 권한 (RLS와 별개 — 없으면 authenticated select 가 42501)
+-- 테이블 권한 (RLS와 별개 — 없으면 select/upsert 가 42501 permission denied)
+-- service_role: 멤버 초대 직후 profiles upsert (Auth Admin 키)
+-- authenticated: 본인·관리자 세션 조회/수정 + 관리자 신규 insert
 grant usage on schema public to authenticated;
-grant select, update on table public.profiles to authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update on table public.profiles to service_role;
 
 -- 본인 프로필 읽기
 create policy "profiles_select_own"
@@ -75,6 +79,14 @@ create policy "profiles_update_admin"
   for update
   to authenticated
   using (public.is_hub_admin())
+  with check (public.is_hub_admin());
+
+-- 관리자: 새 멤버 프로필 행 삽입 (초대 폴백)
+drop policy if exists "profiles_insert_admin" on public.profiles;
+create policy "profiles_insert_admin"
+  on public.profiles
+  for insert
+  to authenticated
   with check (public.is_hub_admin());
 
 -- 비관리자가 본인 role 을 올리는 것 방지
