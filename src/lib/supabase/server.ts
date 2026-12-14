@@ -64,12 +64,13 @@ export function createAuthedSupabaseClient(accessToken: string) {
 
 /**
  * Auth Admin API용 클라이언트 (멤버 초대 등).
- * SUPABASE_SERVICE_ROLE_KEY 는 서버 env에만 두고, 이 함수 밖으로는 값을 넘기지 않습니다.
+ * Secret(`sb_secret_…`) 또는 Legacy service_role 키는 서버 env에만 두고,
+ * 이 함수 밖으로는 값을 넘기지 않습니다.
  */
 export function createServiceRoleSupabaseClient() {
   if (!isServiceRoleConfigured()) {
     throw new Error(
-      "SUPABASE_SERVICE_ROLE_KEY 가 없습니다. Cursor Secrets / Vercel Environment Variables에만 등록하세요.",
+      "Supabase Secret 키(SUPABASE_SECRET_KEY 또는 SUPABASE_SERVICE_ROLE_KEY)가 없습니다. Cursor Secrets / Vercel Environment Variables에만 등록하세요.",
     );
   }
 

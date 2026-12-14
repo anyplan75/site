@@ -7,6 +7,7 @@
  * - PUBLISHABLE_KEY / SUPABASE_PUBLISHABLE_KEY / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
  * - ANON_KEY / SUPABASE_ANON_KEY / NEXT_PUBLIC_SUPABASE_ANON_KEY
  * - SITE_URL / NEXT_PUBLIC_SITE_URL
+ * - SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY / SECRET_KEY
  */
 
 function firstEnv(...keys: string[]): string | undefined {
@@ -48,11 +49,21 @@ export function getSiteUrl(): string {
 }
 
 /**
- * 서버 전용 Service Role 키 (멤버 초대 Admin API).
+ * 서버 전용 Secret / Service Role 키 (멤버 초대 Auth Admin API).
+ * 새 키 `sb_secret_…` 또는 Legacy JWT `service_role` 모두 가능.
  * NEXT_PUBLIC_ / 브라우저에는 절대 두지 않습니다. 코드에도 값을 넣지 않습니다.
+ *
+ * 허용 env 이름 (값 우선순위):
+ * - SUPABASE_SECRET_KEY (공식 새 이름)
+ * - SUPABASE_SERVICE_ROLE_KEY (기존·Legacy 호환)
+ * - SECRET_KEY (Vercel 짧은 이름, PUBLISHABLE_KEY 와 동일 패턴)
  */
 export function getSupabaseServiceRoleKey(): string | undefined {
-  return firstEnv("SUPABASE_SERVICE_ROLE_KEY");
+  return firstEnv(
+    "SUPABASE_SECRET_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SECRET_KEY",
+  );
 }
 
 /** URL·공개 키가 모두 있으면 Auth 연동 준비됨 */
@@ -60,9 +71,22 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(getSupabaseUrl() && getSupabasePublishableKey());
 }
 
-/** 초대 Admin API에 필요한 Service Role 키가 있는지 */
+/** 초대 Admin API에 필요한 Secret / Service Role 키가 있는지 */
 export function isServiceRoleConfigured(): boolean {
   return Boolean(getSupabaseUrl() && getSupabaseServiceRoleKey());
+}
+
+/** 어떤 Secret/Service Role env 이름이 잡혔는지 (값은 노출하지 않음) */
+export function getSupabaseSecretKeyEnvName(): string | null {
+  const names = [
+    "SUPABASE_SECRET_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SECRET_KEY",
+  ] as const;
+  for (const name of names) {
+    if (process.env[name]?.trim()) return name;
+  }
+  return null;
 }
 
 /** 어떤 공개 키 이름이 잡혔는지 (값은 노출하지 않음, 배너 진단용) */
