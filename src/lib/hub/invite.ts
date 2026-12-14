@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  getMissingSecretKeyHint,
   getSiteUrl,
   isServiceRoleConfigured,
   isSupabaseConfigured,
@@ -99,7 +100,7 @@ async function ensureProfileRole(
 /**
  * 관리자가 이메일로 멤버를 초대합니다.
  * Auth Admin API라서 Secret 키(`sb_secret_…`) 또는 Legacy `service_role` 이 필요합니다
- * (env만: SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY / SECRET_KEY).
+ * (env만: SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY / SECRET_KEY / SERVICE_ROLE_KEY).
  */
 export async function inviteHubMember(
   input: InviteMemberInput,
@@ -110,8 +111,7 @@ export async function inviteHubMember(
   if (!isServiceRoleConfigured()) {
     return {
       ok: false,
-      error:
-        "초대에는 Supabase Secret 키(sb_secret_…)가 필요합니다. Vercel에 SUPABASE_SECRET_KEY 또는 SUPABASE_SERVICE_ROLE_KEY 로 등록하고 Redeploy 하세요.",
+      error: getMissingSecretKeyHint("초대"),
     };
   }
 

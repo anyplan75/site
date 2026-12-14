@@ -132,7 +132,7 @@ function AdminDenied() {
   );
 }
 
-/** 실제 Auth 초대 폼 (관리자 세션 + SERVICE_ROLE) */
+/** 실제 Auth 초대 폼 (관리자 세션 + Secret/SERVICE_ROLE env) */
 function InviteMemberForm() {
   const [state, formAction, pending] = useActionState<
     InviteMemberState,
@@ -419,7 +419,8 @@ function HubAdminPanel({
         ) : (
           <p className="max-w-xl text-sm leading-relaxed text-fg-muted">
             역할 변경은 관리자 로그인·RLS로 동작합니다. 초대(Auth Admin)만
-            Supabase Secret 키(sb_secret_…, 서버 env)가 필요합니다.
+            Vercel Production의 SUPABASE_SECRET_KEY(sb_secret_…, 서버
+            env)·Redeploy가 필요합니다.
           </p>
         )}
       </header>

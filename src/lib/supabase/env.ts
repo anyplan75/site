@@ -7,8 +7,16 @@
  * - PUBLISHABLE_KEY / SUPABASE_PUBLISHABLE_KEY / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
  * - ANON_KEY / SUPABASE_ANON_KEY / NEXT_PUBLIC_SUPABASE_ANON_KEY
  * - SITE_URL / NEXT_PUBLIC_SITE_URL
- * - SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY / SECRET_KEY
+ * - SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY / SECRET_KEY / SERVICE_ROLE_KEY
  */
+
+/** Secret / Service Role 키로 허용하는 env 이름 (우선순위 순) */
+export const SUPABASE_SECRET_KEY_ENV_NAMES = [
+  "SUPABASE_SECRET_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SECRET_KEY",
+  "SERVICE_ROLE_KEY",
+] as const;
 
 function firstEnv(...keys: string[]): string | undefined {
   for (const key of keys) {
@@ -54,16 +62,13 @@ export function getSiteUrl(): string {
  * NEXT_PUBLIC_ / 브라우저에는 절대 두지 않습니다. 코드에도 값을 넣지 않습니다.
  *
  * 허용 env 이름 (값 우선순위):
- * - SUPABASE_SECRET_KEY (공식 새 이름)
+ * - SUPABASE_SECRET_KEY (공식 새 이름, 권장)
  * - SUPABASE_SERVICE_ROLE_KEY (기존·Legacy 호환)
  * - SECRET_KEY (Vercel 짧은 이름, PUBLISHABLE_KEY 와 동일 패턴)
+ * - SERVICE_ROLE_KEY (짧은 Legacy 이름)
  */
 export function getSupabaseServiceRoleKey(): string | undefined {
-  return firstEnv(
-    "SUPABASE_SECRET_KEY",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "SECRET_KEY",
-  );
+  return firstEnv(...SUPABASE_SECRET_KEY_ENV_NAMES);
 }
 
 /** URL·공개 키가 모두 있으면 Auth 연동 준비됨 */
@@ -78,15 +83,31 @@ export function isServiceRoleConfigured(): boolean {
 
 /** 어떤 Secret/Service Role env 이름이 잡혔는지 (값은 노출하지 않음) */
 export function getSupabaseSecretKeyEnvName(): string | null {
-  const names = [
-    "SUPABASE_SECRET_KEY",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "SECRET_KEY",
-  ] as const;
-  for (const name of names) {
+  for (const name of SUPABASE_SECRET_KEY_ENV_NAMES) {
     if (process.env[name]?.trim()) return name;
   }
   return null;
+}
+
+/**
+ * Secret 키 미설정 시 UI/API용 안내 (값·접두사 노출 없음).
+ * 런타임에 어떤 이름이 잡혔는지만 알려 Redeploy·오타 점검을 돕습니다.
+ */
+export function getMissingSecretKeyHint(purpose = "초대"): string {
+  const found = getSupabaseSecretKeyEnvName();
+  const names = SUPABASE_SECRET_KEY_ENV_NAMES.join(" / ");
+  if (found) {
+    // URL만 빠진 경우 — 허브 로그인이 되면 거의 없음
+    return `${purpose}에는 Supabase URL도 필요합니다. Vercel Production에 SUPABASE_URL 또는 NEXT_PUBLIC_SUPABASE_URL 을 확인하세요.`;
+  }
+  return (
+    `${purpose}에는 Supabase Secret 키(sb_secret_…)가 필요합니다. ` +
+    `Vercel → Project → Settings → Environment Variables 에서 ` +
+    `이름 정확히 SUPABASE_SECRET_KEY(권장) 또는 ${names} 로 Production 환경에 등록한 뒤 ` +
+    `Deployments → 최신 Production → Redeploy 하세요. ` +
+    `Preview만 넣었거나 Redeploy 전이면 이 오류가 납니다. ` +
+    `(현재 런타임: Secret env 이름 없음)`
+  );
 }
 
 /** 어떤 공개 키 이름이 잡혔는지 (값은 노출하지 않음, 배너 진단용) */
