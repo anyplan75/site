@@ -70,9 +70,18 @@ comment on function public.is_hub_admin() is '[에니플랜]_관리자여부 —
 
 -- 현재 로그인 사용자의 프로필 보장 + 역할 읽기 (RLS 우회, auth.uid() 범위만)
 -- 허브 서버가 profiles select 가 비어도(정책·고아 행) 본인 역할을 읽을 수 있게 합니다.
--- 테이블 권한 (RLS와 별개 — 없으면 select 가 42501 permission denied)
+-- 테이블 권한 (RLS와 별개 — 없으면 select/upsert 가 42501 permission denied)
 grant usage on schema public to authenticated;
-grant select, update on table public.profiles to authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update on table public.profiles to service_role;
+
+drop policy if exists "profiles_insert_admin" on public.profiles;
+create policy "profiles_insert_admin"
+  on public.profiles
+  for insert
+  to authenticated
+  with check (public.is_hub_admin());
 
 -- INSERT/UPDATE 가 있으므로 STABLE 금지 → VOLATILE (아니면 0A000)
 create or replace function public.my_hub_profile()
