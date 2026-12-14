@@ -5,6 +5,7 @@ import {
   getSupabasePublishableKey,
   getSupabaseServiceRoleKey,
   getSupabaseUrl,
+  getMissingSecretKeyHint,
   isServiceRoleConfigured,
   isSupabaseConfigured,
 } from "@/lib/supabase/env";
@@ -69,9 +70,7 @@ export function createAuthedSupabaseClient(accessToken: string) {
  */
 export function createServiceRoleSupabaseClient() {
   if (!isServiceRoleConfigured()) {
-    throw new Error(
-      "Supabase Secret 키(SUPABASE_SECRET_KEY 또는 SUPABASE_SERVICE_ROLE_KEY)가 없습니다. Cursor Secrets / Vercel Environment Variables에만 등록하세요.",
-    );
+    throw new Error(getMissingSecretKeyHint("Auth Admin"));
   }
 
   return createClient(getSupabaseUrl()!, getSupabaseServiceRoleKey()!, {

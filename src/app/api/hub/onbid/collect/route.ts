@@ -34,7 +34,7 @@ export async function POST(request: Request) {
         {
           ok: false,
           error:
-            "cron 수집에는 SUPABASE_SERVICE_ROLE_KEY 가 필요합니다 (이름은 시크릿만).",
+            "cron 수집에는 Supabase Secret 키(SUPABASE_SECRET_KEY 권장)가 필요합니다 (이름은 시크릿만).",
         },
         { status: 503 },
       );
