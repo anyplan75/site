@@ -1,5 +1,6 @@
 /**
- * 온비드 공매·불용품 — 타입·라벨·초특가·모의 데이터 (서버/클라 공용).
+ * 온비드 공매·불용품 — 타입·라벨·표시 헬퍼 (서버/클라 공용).
+ * 기본 설정·모의 픽스처는 `@/lib/hub/onbid-presets.server`.
  * OpenAPI: KAMCO 차세대 온비드 (동산·차량·정부재산 불용품)
  */
 
@@ -70,13 +71,6 @@ export const ONBID_PRPT_DIV_OPTIONS: { code: string; label: string }[] = [
   { code: "0003", label: "금융기관담보" },
 ];
 
-export const DEFAULT_ONBID_PRPT_DIV_CDS = [
-  "0004",
-  "0010",
-  "0005",
-  "0002",
-] as const;
-
 /** 초특가: 감정가 대비 최저가 ≤50% 또는 유찰 2회+ */
 export function isOnbidSuperDeal(input: {
   bidRatio: number | null;
@@ -115,18 +109,6 @@ export type OnbidSettings = {
   lastCollectAt: string | null;
   lastCollectOk: boolean | null;
   lastCollectMessage: string;
-};
-
-export const DEFAULT_ONBID_SETTINGS: OnbidSettings = {
-  regions: [ONBID_DEFAULT_REGION],
-  keywords: [],
-  excludeKeywords: [],
-  sources: ["movable", "vehicle"],
-  prptDivCds: [...DEFAULT_ONBID_PRPT_DIV_CDS],
-  pvctTrgtYn: "N",
-  lastCollectAt: null,
-  lastCollectOk: null,
-  lastCollectMessage: "",
 };
 
 export type OnbidItemRecord = {
@@ -239,150 +221,6 @@ export function isOnbidUpcoming(item: {
   const t = Date.parse(item.bidBeginAt);
   if (Number.isNaN(t)) return false;
   return t > Date.now();
-}
-
-/**
- * 단위 테스트·알림 요약용 픽스처만. UI·수집·DB에 넣지 않음.
- * Production에는 MOCK 행이 없어야 함.
- */
-export function listMockOnbidItems(): OnbidItemRecord[] {
-  const now = Date.now();
-  const day = 86400000;
-  const samples: Omit<OnbidItemRecord, "id" | "collectedAt" | "updatedAt">[] = [
-    {
-      cltrMngNo: "MOCK-2026-MV-001",
-      pbctCdtnNo: "10001",
-      source: "movable",
-      title: "[샘플] 음향장비 세트 (믹서·스피커)",
-      categoryLabel: "동산",
-      orgNm: "제주특별자치도청",
-      regionLabel: "제주특별자치도",
-      prptDivCd: "0004",
-      prptDivNm: "불용품",
-      apslEvlAmt: 4_000_000,
-      lowstBidPrc: 1_600_000,
-      lowstBidPrcText: "1600000",
-      bidRatio: 0.4,
-      usbdNft: 2,
-      pbctNsq: 3,
-      bidBeginAt: new Date(now - day).toISOString(),
-      bidEndAt: new Date(now + 2 * day).toISOString(),
-      pbctStatCd: "0002",
-      pbctStatNm: "입찰진행중",
-      detailUrl: "https://www.onbid.co.kr/",
-      isSuperDeal: true,
-      status: "new",
-      assigneeMemo: "",
-    },
-    {
-      cltrMngNo: "MOCK-2026-VH-001",
-      pbctCdtnNo: "10002",
-      source: "vehicle",
-      title: "[샘플] 현대 포터 II 트럭",
-      categoryLabel: "차량",
-      orgNm: "서귀포시",
-      regionLabel: "제주특별자치도",
-      prptDivCd: "0010",
-      prptDivNm: "국유재산",
-      apslEvlAmt: 8_500_000,
-      lowstBidPrc: 5_100_000,
-      lowstBidPrcText: "5100000",
-      bidRatio: 0.6,
-      usbdNft: 1,
-      pbctNsq: 2,
-      bidBeginAt: new Date(now + day).toISOString(),
-      bidEndAt: new Date(now + 5 * day).toISOString(),
-      pbctStatCd: "0001",
-      pbctStatNm: "입찰준비중",
-      detailUrl: "https://www.onbid.co.kr/",
-      isSuperDeal: false,
-      status: "upcoming",
-      assigneeMemo: "",
-    },
-    {
-      cltrMngNo: "MOCK-2026-MV-002",
-      pbctCdtnNo: "10003",
-      source: "movable",
-      title: "[샘플] LED 전광판·방송장비",
-      categoryLabel: "동산",
-      orgNm: "한국자산관리공사",
-      regionLabel: "제주특별자치도",
-      prptDivCd: "0005",
-      prptDivNm: "기타일반재산",
-      apslEvlAmt: 12_000_000,
-      lowstBidPrc: 9_000_000,
-      lowstBidPrcText: "9000000",
-      bidRatio: 0.75,
-      usbdNft: 0,
-      pbctNsq: 1,
-      bidBeginAt: new Date(now - 2 * day).toISOString(),
-      bidEndAt: new Date(now + 10 * day).toISOString(),
-      pbctStatCd: "0002",
-      pbctStatNm: "입찰진행중",
-      detailUrl: "https://www.onbid.co.kr/",
-      isSuperDeal: false,
-      status: "watch",
-      assigneeMemo: "행사·방송 관련 관심",
-    },
-    {
-      cltrMngNo: "MOCK-2026-VH-002",
-      pbctCdtnNo: "10004",
-      source: "vehicle",
-      title: "[샘플] 기아 봉고 냉동탑차",
-      categoryLabel: "차량",
-      orgNm: "제주시",
-      regionLabel: "제주특별자치도",
-      prptDivCd: "0002",
-      prptDivNm: "공유재산",
-      apslEvlAmt: 15_000_000,
-      lowstBidPrc: 6_000_000,
-      lowstBidPrcText: "6000000",
-      bidRatio: 0.4,
-      usbdNft: 3,
-      pbctNsq: 4,
-      bidBeginAt: new Date(now - day).toISOString(),
-      bidEndAt: new Date(now + day).toISOString(),
-      pbctStatCd: "0002",
-      pbctStatNm: "입찰진행중",
-      detailUrl: "https://www.onbid.co.kr/",
-      isSuperDeal: true,
-      status: "new",
-      assigneeMemo: "",
-    },
-    {
-      cltrMngNo: "MOCK-2026-DS-001",
-      pbctCdtnNo: "",
-      source: "disuse",
-      title: "[샘플] 레이저프린터·사무기기 (불용결정)",
-      categoryLabel: "불용품",
-      orgNm: "제주특별자치도교육청",
-      regionLabel: "제주특별자치도",
-      prptDivCd: "0004",
-      prptDivNm: "불용품",
-      apslEvlAmt: 250_000,
-      lowstBidPrc: null,
-      lowstBidPrcText: "",
-      bidRatio: null,
-      usbdNft: 0,
-      pbctNsq: null,
-      bidBeginAt: null,
-      bidEndAt: null,
-      pbctStatCd: "",
-      pbctStatNm: "불용공개",
-      detailUrl: "https://www.onbid.co.kr/",
-      isSuperDeal: false,
-      status: "new",
-      assigneeMemo: "",
-    },
-  ];
-
-  const collectedAt = new Date().toISOString();
-  return samples.map((s, i) => ({
-    ...s,
-    id: `mock-onbid-${i + 1}`,
-    collectedAt,
-    updatedAt: collectedAt,
-  }));
 }
 
 export type OnbidAlertSummary = {

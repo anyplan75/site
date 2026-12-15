@@ -12,18 +12,23 @@ import {
   canAccessBidding,
   canManageBiddingCollect,
 } from "@/lib/hub/roles";
-import type { BidCompanyProfile } from "@/lib/hub/bidding-ai";
 import {
   BID_BIZ_LABEL,
   BID_BIZ_TYPES,
   BID_HQ_REGION_CODE,
   BID_HQ_REGION_LABEL,
-  BID_PURPOSE_BUSINESS_TEXT,
-  BID_PURPOSE_KEYWORDS_PRESET,
   BID_REGION_OPTIONS,
   formatBidDateTime,
   type BidSettings,
 } from "@/lib/hub/bidding-shared";
+
+type BidCompanyProfile = {
+  companyName: string;
+  capabilities: string;
+  licenses: string;
+  regions: string;
+  notes: string;
+};
 
 type Props = {
   settings: BidSettings;
@@ -31,6 +36,9 @@ type Props = {
   mode: "mock" | "authenticated";
   apiKeyConfigured: boolean;
   loadError?: string | null;
+  /** 서버에서만 조립 — 클라 모듈에 프리셋 상수 두지 않음 */
+  purposeBusinessText: string;
+  purposeKeywordsPreset: string[];
 };
 
 export function HubBiddingSettings({
@@ -39,6 +47,8 @@ export function HubBiddingSettings({
   mode,
   apiKeyConfigured,
   loadError = null,
+  purposeBusinessText,
+  purposeKeywordsPreset,
 }: Props) {
   const { role } = useHubRole();
   const router = useRouter();
@@ -55,7 +65,7 @@ export function HubBiddingSettings({
   const [keywordsText, setKeywordsText] = useState(() =>
     (settings.keywords.length > 0
       ? settings.keywords
-      : BID_PURPOSE_KEYWORDS_PRESET
+      : purposeKeywordsPreset
     ).join("\n"),
   );
 
@@ -69,7 +79,7 @@ export function HubBiddingSettings({
 
   function applyHqPurposePreset() {
     setRegionCodes([BID_HQ_REGION_CODE]);
-    setKeywordsText(BID_PURPOSE_KEYWORDS_PRESET.join("\n"));
+    setKeywordsText(purposeKeywordsPreset.join("\n"));
   }
 
   if (!allowed) {
@@ -99,7 +109,7 @@ export function HubBiddingSettings({
           API 한도상 최대 7일입니다.
         </p>
         <p className="text-xs text-fg-muted leading-relaxed">
-          목적사업: {BID_PURPOSE_BUSINESS_TEXT}
+          목적사업: {purposeBusinessText}
         </p>
         <p className="text-xs text-fg-muted">
           NARAJANGTEO_API_KEY: {apiKeyConfigured ? "등록됨" : "미등록"} · 최근
@@ -217,7 +227,7 @@ export function HubBiddingSettings({
             disabled={!canEdit}
             value={keywordsText}
             onChange={(e) => setKeywordsText(e.target.value)}
-            placeholder={BID_PURPOSE_KEYWORDS_PRESET.slice(0, 5).join("\n")}
+            placeholder={purposeKeywordsPreset.slice(0, 5).join("\n")}
             className="w-full rounded-md border border-line bg-transparent px-3 py-2 text-sm text-fg outline-none focus:border-accent disabled:opacity-50"
           />
         </label>

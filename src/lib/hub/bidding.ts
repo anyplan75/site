@@ -9,14 +9,15 @@ import {
   createServerSupabaseClient,
   createServiceRoleSupabaseClient,
 } from "@/lib/supabase/server";
-import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/public-env";
+import { isServiceRoleConfigured } from "@/lib/supabase/secret-env";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { canAccessBidding, canManageBiddingCollect } from "@/lib/hub/roles";
 import type { BidApiItem } from "@/lib/hub/bidding-api";
 import type { BidCompanyProfile, BidDocsChecklist } from "@/lib/hub/bidding-ai";
 import type { BidAttachmentMeta } from "@/lib/hub/bidding-attachments";
+import { DEFAULT_BID_SETTINGS } from "@/lib/hub/bidding-presets.server";
 import {
-  DEFAULT_BID_SETTINGS,
   isBidBizType,
   isBidCollectScope,
   isBidStatus,

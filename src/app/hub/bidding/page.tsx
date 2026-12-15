@@ -1,7 +1,7 @@
 import { HubBidding } from "@/components/hub/HubBidding";
 import { getBidSettings, listBidNotices } from "@/lib/hub/bidding";
 import { isNarajangteoApiKeyConfigured } from "@/lib/hub/bidding-env";
-import { listMockBidNotices } from "@/lib/hub/bidding-shared";
+import { listMockBidNotices } from "@/lib/hub/bidding-presets.server";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { requireHubTabView } from "@/lib/hub/require-tab";
 

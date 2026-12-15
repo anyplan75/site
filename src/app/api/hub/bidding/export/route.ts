@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { resolveBidExportToken } from "@/lib/hub/bidding";
 import { buildBidLocalPackage } from "@/lib/hub/bidding-package";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
-import { isServiceRoleConfigured } from "@/lib/supabase/env";
+import { isServiceRoleConfigured } from "@/lib/supabase/secret-env";
 import {
   isBidBizType,
   isBidCollectScope,

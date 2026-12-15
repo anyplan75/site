@@ -5,6 +5,7 @@
 
 import { completeWithBestProvider } from "@/lib/hub/ai-providers";
 import { isAnyAiProviderConfigured } from "@/lib/hub/ai-env";
+import { BID_AI_SYSTEM } from "@/lib/hub/ai-prompts.server";
 
 export type BidCompanyProfile = {
   companyName: string;
@@ -32,14 +33,6 @@ export type BidAiAnalysis = {
   provider: string;
   model: string;
 };
-
-const SYSTEM = `당신은 (주)에니플랜(anyplan.me) 입찰·제안 업무 전용 한국어 도우미입니다.
-범위: 나라장터·공공입찰·에니플랜 사업(영상·미디어·음향·조명·LED 렌탈·설치 등)만.
-거부: 잡담, 무관한 법률 자문 대행, 비밀서류 위조 지시.
-규칙:
-- 허위 자격·실적을 지어내지 마세요. 불확실하면 부족하다고 적으세요.
-- 사업자등록증·통장사본·인감 등 민감 고정서류는 서버에 없다고 가정하고, fixed 목록에는 로컬 파일 매칭 힌트(파일명 키워드)만 적으세요.
-- 출력은 반드시 JSON 한 덩어리만.`;
 
 function buildDocsMd(docs: BidDocsChecklist): string {
   const lines: string[] = ["# 제출 서류 점검표", ""];
@@ -151,7 +144,7 @@ JSON 스키마:
 }`;
 
   const result = await completeWithBestProvider("summary", [
-    { role: "system", content: SYSTEM },
+    { role: "system", content: BID_AI_SYSTEM },
     { role: "user", content: user },
   ]);
 

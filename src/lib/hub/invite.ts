@@ -1,10 +1,9 @@
 import { randomBytes } from "node:crypto";
+import { getSiteUrl, isSupabaseConfigured } from "@/lib/supabase/public-env";
 import {
   getMissingSecretKeyHint,
-  getSiteUrl,
   isServiceRoleConfigured,
-  isSupabaseConfigured,
-} from "@/lib/supabase/env";
+} from "@/lib/supabase/secret-env";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { HUB_ROLES, type HubRole } from "@/lib/hub/roles";

@@ -19,8 +19,6 @@ import {
   type NoticeAudience,
 } from "@/lib/hub/notice-shared";
 import {
-  AI_BUSINESS_SCOPE_REFUSAL,
-  assessHubBusinessScope,
   extractScheduleCandidates,
   isAiLane,
   isAiTask,
@@ -34,6 +32,14 @@ import {
   type AiThreadSummary,
   type AiTurnRecord,
 } from "@/lib/hub/ai-shared";
+import {
+  AI_BUSINESS_SCOPE_REFUSAL,
+  assessHubBusinessScope,
+} from "@/lib/hub/ai-scope.server";
+import {
+  HUB_AI_SYSTEM_BASE,
+  hubAiTaskInstruction,
+} from "@/lib/hub/ai-prompts.server";
 
 export type {
   AiAskResult,
@@ -45,50 +51,19 @@ export type {
   AiTurnRecord,
 } from "@/lib/hub/ai-shared";
 export {
-  AI_BUSINESS_SCOPE_REFUSAL,
   AI_LANE_LABEL,
   AI_LANES,
   AI_TASK_LABEL,
   AI_TASKS,
-  assessHubBusinessScope,
   extractScheduleCandidates,
   isAiLane,
   isAiTask,
   stripScheduleJsonBlock,
 } from "@/lib/hub/ai-shared";
-
-const SYSTEM_BASE = `당신은 (주)에니플랜(anyplan.me) 멤버 허브 전용 한국어 AI 에이전트입니다.
-범위(엄수):
-- anyplan.me 멤버 허브와 (주)에니플랜 회사 업무에만 답합니다.
-- 허용: 공지·일정·문서·프로젝트·회의실·시뮬·메시지·역할·파트너 공유·현장·행사·영상·미디어·음향·조명·LED 렌탈·설치 등.
-- 거부: 일반 잡담, 개인 상담, 숙제·창작 대행, 날씨·연애·게임·무관한 잡지식, 허브와 무관한 코딩/번역 요청.
-- 범위 밖이면 한두 문장으로 정중히 거절하고, 허브·회사 업무로 다시 물어 달라고만 안내하세요. 범위 밖 내용은 답하지 마세요.
-규칙:
-- 허브 자료에 없는 사실·일정·인원을 지어내지 마세요. 부족하면 도구로 조회하세요.
-- 짧고 명확한 한국어로 답하세요.
-- 공지 초안은 제목/본문/권장 공개대상을 구분하세요.
-- 일정 제안은 YYYY-MM-DD 형식과 장소·참석 힌트를 포함하세요.
-- 파트너 역할에는 사내 전용 정보를 새로 만들어 내지 마세요.
-- 비밀키·비밀번호·개인 연락처를 요청하거나 출력하지 마세요.
-- API 없는 외부 웹·앱은 호출하지 마세요. 허브 도구와 설정된 AI API만 사용합니다.`;
-
-function taskInstruction(task: AiTask): string {
-  switch (task) {
-    case "draft_notice":
-      return "요청을 바탕으로 멤버 허브 공지 초안을 작성하세요. 반드시 다음 형식으로: 제목: … / 본문: … / 권장 공개범위: 전체|사내|파트너 중 하나. 회사 업무와 무관하면 거절하세요.";
-    case "schedule":
-      return `요청과 기존 일정을 보고 일정·업무 후보를 제안하세요. 회사·허브 업무와 무관하면 JSON 없이 거절하세요.
-사람 읽기용 설명 뒤에, 반드시 아래 JSON 블록을 붙이세요 (등록 버튼용).
-===SCHEDULE_JSON===
-[{"title":"제목","whenLabel":"YYYY-MM-DD","place":"장소","body":"한줄설명","kind":"schedule"}]
-===END===
-kind는 schedule(일정) 또는 task(업무). 최대 5개.`;
-    case "summary":
-      return "최근 공지·일정·문서·프로젝트를 바탕으로 지금 진행 상황을 짧게 요약하고, 다음에 챙길 일을 3개 이내로 제안하세요. 허브 밖 주제면 거절하세요.";
-    case "chat":
-      return "멤버의 허브·회사 업무 질문에만, 허브 맥락과 이전 대화를 참고해 답하세요. 잡담·무관 주제는 거절하세요.";
-  }
-}
+export {
+  AI_BUSINESS_SCOPE_REFUSAL,
+  assessHubBusinessScope,
+} from "@/lib/hub/ai-scope.server";
 
 function extractNoticeDraft(reply: string): {
   title: string;
@@ -517,7 +492,7 @@ export async function askHubAssistant(input: {
     const context = await buildHubAiContext(session.role ?? "staff");
     const result = await runHubAgent({
       task: input.task,
-      system: `${SYSTEM_BASE}\n\n${taskInstruction(input.task)}\n\n[허브 컨텍스트]\n${context}`,
+      system: `${HUB_AI_SYSTEM_BASE}\n\n${hubAiTaskInstruction(input.task)}\n\n[허브 컨텍스트]\n${context}`,
       history,
       userMessage: message,
       options: { lane, preferredProvider },

@@ -2,6 +2,8 @@
 
 Phase 1 홍보 랜딩입니다. Next.js App Router + Tailwind로 구성했고, Vercel 배포를 기준으로 합니다.
 
+라이선스: 사내 전용(`LICENSE`). 오픈소스 고지·jszip MIT 사용 선언은 `NOTICE`. 에이전트 보호 규칙은 `AGENTS.md` 「전역 앱 보호 및 아키텍처 절대 규칙」.
+
 ## 로컬 실행
 
 ```bash

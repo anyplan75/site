@@ -3,12 +3,14 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import {
   getSupabasePublishableKey,
-  getSupabaseServiceRoleKey,
   getSupabaseUrl,
-  getMissingSecretKeyHint,
-  isServiceRoleConfigured,
   isSupabaseConfigured,
-} from "@/lib/supabase/env";
+} from "@/lib/supabase/public-env";
+import {
+  getMissingSecretKeyHint,
+  getSupabaseServiceRoleKey,
+  isServiceRoleConfigured,
+} from "@/lib/supabase/secret-env";
 
 function assertConfigured() {
   if (!isSupabaseConfigured()) {

@@ -16,7 +16,7 @@ import {
   type MessageActionState,
 } from "@/app/hub/messages/actions";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/public-env";
 import type {
   HubChannelDetail,
   HubChannelMessage,
