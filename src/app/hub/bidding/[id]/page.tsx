@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { HubBiddingDetail } from "@/components/hub/HubBiddingDetail";
 import { getBidAnalysis, getBidNoticeById } from "@/lib/hub/bidding";
-import { listMockBidNotices } from "@/lib/hub/bidding-shared";
+import { listMockBidNotices } from "@/lib/hub/bidding-presets.server";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
 type Props = { params: Promise<{ id: string }> };

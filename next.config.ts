@@ -4,6 +4,14 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // 프로덕션 브라우저 소스맵 비활성 (앱 보호)
+  productionBrowserSourceMaps: false,
+  compiler: {
+    // 프로덕션에서 console.log/debug/info 제거 (error·warn 유지)
+    removeConsole: process.env.NODE_ENV === "production"
+      ? { exclude: ["error", "warn"] }
+      : false,
+  },
   experimental: {
     // 허브 문서 실파일 업로드 (Storage 25MB + multipart 여유)
     serverActions: {

@@ -1,0 +1,16 @@
+Anyplan site / hub — third-party notices
+========================================
+
+jszip (https://github.com/Stuk/jszip)
+  License: MIT OR GPL-3.0-or-later
+  This project uses jszip under the MIT License only.
+
+@img/sharp-libvips-* / sharp optional native binaries
+  License: LGPL-3.0-or-later (and combinations noted in package metadata)
+  Distributed as optional platform binaries via npm. Unmodified dynamic use;
+  see each package's LICENSE for LGPL obligations if you modify and redistribute
+  the library itself.
+
+Other direct dependencies (Next.js, React, Supabase, Capacitor, web-push,
+html2canvas, jspdf, etc.) are under MIT, Apache-2.0, or similarly permissive
+licenses as declared in their package metadata.

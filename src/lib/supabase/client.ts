@@ -3,7 +3,7 @@ import {
   getSupabasePublishableKey,
   getSupabaseUrl,
   isSupabaseConfigured,
-} from "@/lib/supabase/env";
+} from "@/lib/supabase/public-env";
 
 /** 브라우저(Client Component)용 Supabase 클라이언트 */
 export function createBrowserSupabaseClient() {

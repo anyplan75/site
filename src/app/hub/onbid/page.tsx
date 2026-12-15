@@ -5,7 +5,7 @@ import {
   isOnbidApiKeyConfigured,
   onbidApiKeyStatusLabel,
 } from "@/lib/hub/onbid-env";
-import { DEFAULT_ONBID_SETTINGS } from "@/lib/hub/onbid-shared";
+import { DEFAULT_ONBID_SETTINGS } from "@/lib/hub/onbid-presets.server";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { requireHubTabView } from "@/lib/hub/require-tab";
 

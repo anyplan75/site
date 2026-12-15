@@ -10,15 +10,13 @@ import {
   createServerSupabaseClient,
   createServiceRoleSupabaseClient,
 } from "@/lib/supabase/server";
-import {
-  isServiceRoleConfigured,
-  isSupabaseConfigured,
-} from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/public-env";
+import { isServiceRoleConfigured } from "@/lib/supabase/secret-env";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { canAccessOnbid, canManageOnbidCollect } from "@/lib/hub/roles";
 import type { OnbidApiItem } from "@/lib/hub/onbid-api";
+import { DEFAULT_ONBID_SETTINGS } from "@/lib/hub/onbid-presets.server";
 import {
-  DEFAULT_ONBID_SETTINGS,
   buildOnbidAlertSummary,
   isOnbidSource,
   isOnbidStatus,

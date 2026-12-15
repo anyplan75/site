@@ -1,6 +1,9 @@
 /**
  * 허브 에이전트용 읽기 도구 — RLS 범위만. 쓰기·외부 스크래핑 없음.
+ * 도구 프롬프트·실행은 서버 전용.
  */
+
+import "server-only";
 
 import { listHubDocuments } from "@/lib/hub/documents";
 import { listHubNotices } from "@/lib/hub/notices";

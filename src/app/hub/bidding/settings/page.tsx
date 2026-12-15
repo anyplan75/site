@@ -1,12 +1,18 @@
 import { HubBiddingSettings } from "@/components/hub/HubBiddingSettings";
 import { getBidCompanyProfile, getBidSettings } from "@/lib/hub/bidding";
 import { isNarajangteoApiKeyConfigured } from "@/lib/hub/bidding-env";
-import { DEFAULT_BID_SETTINGS } from "@/lib/hub/bidding-shared";
+import {
+  BID_PURPOSE_BUSINESS_TEXT,
+  BID_PURPOSE_KEYWORDS_PRESET,
+  DEFAULT_BID_SETTINGS,
+} from "@/lib/hub/bidding-presets.server";
 import { getHubAuthSession } from "@/lib/hub/profile";
 
 export default async function HubBiddingSettingsPage() {
   const session = await getHubAuthSession();
   const apiKeyConfigured = isNarajangteoApiKeyConfigured();
+  const purposeBusinessText = BID_PURPOSE_BUSINESS_TEXT;
+  const purposeKeywordsPreset = [...BID_PURPOSE_KEYWORDS_PRESET];
 
   if (!session.signedIn) {
     return (
@@ -21,6 +27,8 @@ export default async function HubBiddingSettingsPage() {
         }}
         mode="mock"
         apiKeyConfigured={apiKeyConfigured}
+        purposeBusinessText={purposeBusinessText}
+        purposeKeywordsPreset={purposeKeywordsPreset}
       />
     );
   }
@@ -36,6 +44,8 @@ export default async function HubBiddingSettingsPage() {
       mode="authenticated"
       apiKeyConfigured={apiKeyConfigured}
       loadError={error ?? null}
+      purposeBusinessText={purposeBusinessText}
+      purposeKeywordsPreset={purposeKeywordsPreset}
     />
   );
 }

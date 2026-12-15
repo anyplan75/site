@@ -19,10 +19,10 @@ import {
   markCollectResult,
   upsertCollectedBidItems,
 } from "@/lib/hub/bidding";
+import { isNationwideOpenForJeju } from "@/lib/hub/bidding-presets.server";
 import {
   BID_HQ_REGION_CODE,
   isBidBizType,
-  isNationwideOpenForJeju,
   type BidBizType,
   type BidCollectScope,
   type BidSettings,
