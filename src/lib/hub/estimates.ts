@@ -3,7 +3,7 @@ import {
   createAuthedSupabaseClient,
   createServerSupabaseClient,
 } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getHubUrl, isSupabaseConfigured } from "@/lib/supabase/env";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { createHubDocument } from "@/lib/hub/documents";
 import {
@@ -565,11 +565,8 @@ export async function publishHubEstimate(
     .slice(0, 500);
 
   const pdfFile = opts.pdfFile ?? null;
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://anyplan.me").replace(
-    /\/$/,
-    "",
-  );
-  const printUrl = `${siteUrl}/hub/estimates/${id}/print`;
+  const hubUrl = getHubUrl().replace(/\/$/, "");
+  const printUrl = `${hubUrl}/hub/estimates/${id}/print`;
 
   const docResult = await createHubDocument(
     {

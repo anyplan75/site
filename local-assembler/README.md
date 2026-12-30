@@ -24,7 +24,7 @@
 
 1. 허브에서 **토큰 API 발급**
 2. `.env` 에 `BID_EXPORT_TOKEN=…`
-3. `HUB_EXPORT_BASE_URL` 예: `https://anyplan.me`
+3. `HUB_EXPORT_BASE_URL` 예: `https://hub.anyplan.me`
 
 ## 실행
 

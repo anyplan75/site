@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getSiteUrl, isSupabaseConfigured } from "@/lib/supabase/env";
+import { getHubAuthOrigin } from "@/lib/hub/auth-origin";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export type LoginState = {
   error?: string;
@@ -67,7 +68,7 @@ export async function signInWithMagicLink(
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: `${getSiteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
+      emailRedirectTo: `${await getHubAuthOrigin()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
 

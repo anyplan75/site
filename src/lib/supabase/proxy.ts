@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { supabaseAuthCookieOptions } from "@/lib/supabase/cookie-options";
 import {
   getSupabasePublishableKey,
   getSupabaseUrl,
@@ -24,11 +25,17 @@ function copySessionOnto(
 /**
  * /hub* 보호 + 세션 쿠키 갱신.
  * 시크릿이 없으면 Auth 게이트를 건너뛰고 개발용 mock 허브를 허용합니다.
+ * `asHubPath`: 허브 호스트 루트(`/`)를 `/hub`와 같이 보호합니다.
  */
-export async function updateSession(request: NextRequest) {
+export async function updateSession(
+  request: NextRequest,
+  options?: { asHubPath?: boolean },
+) {
   const pathname = request.nextUrl.pathname;
   const isHubPath =
-    pathname === "/hub" || pathname.startsWith("/hub/");
+    Boolean(options?.asHubPath) ||
+    pathname === "/hub" ||
+    pathname.startsWith("/hub/");
   const isLoginPath = pathname === "/login" || pathname.startsWith("/login/");
   const isAuthPath = pathname.startsWith("/auth/");
 
@@ -43,6 +50,7 @@ export async function updateSession(request: NextRequest) {
     getSupabaseUrl()!,
     getSupabasePublishableKey()!,
     {
+      cookieOptions: supabaseAuthCookieOptions,
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -52,8 +60,11 @@ export async function updateSession(request: NextRequest) {
             request.cookies.set(name, value),
           );
           supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options),
+          cookiesToSet.forEach(({ name, value, options: cookieOpts }) =>
+            supabaseResponse.cookies.set(name, value, {
+              ...cookieOpts,
+              ...supabaseAuthCookieOptions,
+            }),
           );
           Object.entries(headers).forEach(([key, value]) =>
             supabaseResponse.headers.set(key, value),
@@ -70,7 +81,7 @@ export async function updateSession(request: NextRequest) {
   if (isHubPath && !isSignedIn) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("next", pathname);
+    url.searchParams.set("next", options?.asHubPath ? "/hub" : pathname);
     return copySessionOnto(NextResponse.redirect(url), supabaseResponse);
   }
 

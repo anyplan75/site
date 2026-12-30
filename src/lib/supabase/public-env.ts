@@ -31,9 +31,14 @@ export function getSupabasePublishableKey(): string | undefined {
   );
 }
 
-/** 매직 링크·리다이렉트용 사이트 URL */
+/** 공개 사이트 URL */
 export function getSiteUrl(): string {
   return firstEnv("NEXT_PUBLIC_SITE_URL", "SITE_URL") ?? "https://anyplan.me";
+}
+
+/** 멤버 허브 공개 URL (매직 링크·초대·견적 인쇄 링크) */
+export function getHubUrl(): string {
+  return firstEnv("NEXT_PUBLIC_HUB_URL", "HUB_URL") ?? "https://hub.anyplan.me";
 }
 
 /** URL·공개 키가 모두 있으면 Auth 연동 준비됨 */

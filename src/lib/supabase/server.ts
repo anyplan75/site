@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { supabaseAuthCookieOptions } from "@/lib/supabase/cookie-options";
 import {
   getSupabasePublishableKey,
   getSupabaseUrl,
@@ -27,6 +28,7 @@ export async function createServerSupabaseClient() {
   const cookieStore = await cookies();
 
   return createServerClient(getSupabaseUrl()!, getSupabasePublishableKey()!, {
+    cookieOptions: supabaseAuthCookieOptions,
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -34,7 +36,10 @@ export async function createServerSupabaseClient() {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options),
+            cookieStore.set(name, value, {
+              ...options,
+              ...supabaseAuthCookieOptions,
+            }),
           );
         } catch {
           // Server Component에서 쿠키 쓰기는 무시 — proxy가 세션 갱신을 담당합니다.

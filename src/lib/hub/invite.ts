@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { getSiteUrl, isSupabaseConfigured } from "@/lib/supabase/public-env";
+import { getHubAuthOrigin } from "@/lib/hub/auth-origin";
+import { isSupabaseConfigured } from "@/lib/supabase/public-env";
 import {
   getMissingSecretKeyHint,
   isServiceRoleConfigured,
@@ -123,7 +124,7 @@ export async function inviteHubMember(
   }
 
   const displayName = input.displayName?.trim() || undefined;
-  const redirectTo = `${getSiteUrl().replace(/\/$/, "")}/auth/callback?next=/hub`;
+  const redirectTo = `${await getHubAuthOrigin()}/auth/callback?next=/hub`;
   const userMeta = {
     display_name: displayName ?? email.split("@")[0],
     hub_role: input.role,

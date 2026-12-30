@@ -5,6 +5,7 @@
  */
 
 export {
+  getHubUrl,
   getSiteUrl,
   getSupabaseKeyEnvName,
   getSupabasePublishableKey,
