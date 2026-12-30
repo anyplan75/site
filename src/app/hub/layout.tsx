@@ -1,7 +1,9 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { HubShell } from "@/components/hub/HubShell";
+import { publicSiteHref } from "@/lib/app-host";
 import { countMyUnreadMessages } from "@/lib/hub/messages";
 import { getHubAuthSession } from "@/lib/hub/profile";
 import { getMyHubTabPermissions } from "@/lib/hub/tab-permissions";
@@ -38,6 +40,11 @@ async function HubShellWithAuth({ children }: { children: ReactNode }) {
     tabPermissions = map;
   }
 
+  const headerStore = await headers();
+  const siteHref = publicSiteHref(
+    headerStore.get("x-forwarded-host") ?? headerStore.get("host"),
+  );
+
   return (
     <HubShell
       signedIn={session.signedIn}
@@ -49,6 +56,7 @@ async function HubShellWithAuth({ children }: { children: ReactNode }) {
       roleReadError={session.roleReadError}
       unreadMessages={unreadMessages}
       tabPermissions={tabPermissions}
+      publicSiteHref={siteHref}
     >
       {children}
     </HubShell>

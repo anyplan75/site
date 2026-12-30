@@ -33,3 +33,4 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://nqmbkdxjhnsccdqowwbj.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder-for-ci-build
           NEXT_PUBLIC_SITE_URL: https://anyplan.me
+          NEXT_PUBLIC_HUB_URL: https://hub.anyplan.me

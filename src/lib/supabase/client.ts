@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { supabaseAuthCookieOptions } from "@/lib/supabase/cookie-options";
 import {
   getSupabasePublishableKey,
   getSupabaseUrl,
@@ -13,5 +14,7 @@ export function createBrowserSupabaseClient() {
     );
   }
 
-  return createBrowserClient(getSupabaseUrl()!, getSupabasePublishableKey()!);
+  return createBrowserClient(getSupabaseUrl()!, getSupabasePublishableKey()!, {
+    cookieOptions: supabaseAuthCookieOptions,
+  });
 }

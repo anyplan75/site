@@ -1,6 +1,6 @@
 {
   "FIXED_DOCS_DIR": "/Users/anyplan/Documents/anyplan-fixed-docs",
   "OUTPUT_BASE_DIR": "/Users/anyplan/Documents/anyplan-bid-output",
-  "HUB_EXPORT_BASE_URL": "https://anyplan.me",
+  "HUB_EXPORT_BASE_URL": "https://hub.anyplan.me",
   "PACKAGE_FILE": ""
 }

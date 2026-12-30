@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { LoginForm } from "@/app/login/LoginForm";
+import { publicSiteHref } from "@/lib/app-host";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata: Metadata = {
@@ -12,6 +14,29 @@ export const metadata: Metadata = {
 };
 
 type SearchParams = Promise<{ next?: string; error?: string }>;
+
+async function LoginHeader() {
+  const headerStore = await headers();
+  const siteHref = publicSiteHref(
+    headerStore.get("x-forwarded-host") ?? headerStore.get("host"),
+  );
+
+  return (
+    <header className="border-b border-line">
+      <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
+        <Link href={siteHref} className="transition-opacity hover:opacity-80">
+          <BrandMark surface="dark" />
+        </Link>
+        <Link
+          href={siteHref}
+          className="text-sm text-fg-muted transition-colors hover:text-fg"
+        >
+          공개 사이트
+        </Link>
+      </div>
+    </header>
+  );
+}
 
 async function LoginBody({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
@@ -42,19 +67,17 @@ export default function LoginPage({
 }) {
   return (
     <div className="flex min-h-full flex-1 flex-col bg-bg text-fg">
-      <header className="border-b border-line">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
-          <Link href="/" className="transition-opacity hover:opacity-80">
-            <BrandMark surface="dark" />
-          </Link>
-          <Link
-            href="/"
-            className="text-sm text-fg-muted transition-colors hover:text-fg"
-          >
-            공개 사이트
-          </Link>
-        </div>
-      </header>
+      <Suspense
+        fallback={
+          <header className="border-b border-line">
+            <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
+              <BrandMark surface="dark" />
+            </div>
+          </header>
+        }
+      >
+        <LoginHeader />
+      </Suspense>
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-12 sm:px-8">
         <div className="mb-8 text-center">

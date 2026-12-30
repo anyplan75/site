@@ -79,10 +79,12 @@ function HubChrome({
   children,
   unreadMessages = 0,
   tabPermissions = null,
+  publicSiteHref = "/",
 }: {
   children: ReactNode;
   unreadMessages?: number;
   tabPermissions?: HubTabPermissionMap | null;
+  publicSiteHref?: string;
 }) {
   const pathname = usePathname();
   const isApp = useHubAppMode();
@@ -292,7 +294,7 @@ function HubChrome({
             </div>
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <Link
-                href="/"
+                href={publicSiteHref}
                 className="text-fg-muted transition-colors hover:text-fg"
               >
                 공개 사이트
@@ -477,6 +479,8 @@ type HubShellProps = {
   unreadMessages?: number;
   /** 서버에서 읽은 탭 권한 — 없으면 역할 기본 */
   tabPermissions?: HubTabPermissionMap | null;
+  /** 허브 호스트에서는 https://anyplan.me */
+  publicSiteHref?: string;
 };
 
 export function HubShell({
@@ -490,6 +494,7 @@ export function HubShell({
   roleReadError = null,
   unreadMessages = 0,
   tabPermissions = null,
+  publicSiteHref = "/",
 }: HubShellProps) {
   return (
     <HubRoleProvider
@@ -505,6 +510,7 @@ export function HubShell({
       <HubChrome
         unreadMessages={unreadMessages}
         tabPermissions={tabPermissions}
+        publicSiteHref={publicSiteHref}
       >
         {children}
       </HubChrome>
